@@ -209,6 +209,7 @@ enum ModuleDecl
   DTypedef(c:TypeDecl);
   DEnum(e:EnumDecl);
   DInterface(e:InterfaceDecl);
+  DAbstractClass(e:AbstractClassDecl);
 }
 
 typedef ModuleType =
@@ -391,6 +392,11 @@ typedef InterfaceDecl =
   var isFinal:Bool;
 }
 
+typedef AbstractClassDecl =
+{
+  > ClassDecl,
+}
+
 typedef FieldDecl =
 {
   var name:String;
@@ -409,6 +415,7 @@ enum FieldAccess
   ADynamic;
   AFinal;
   AMacro;
+  AAbstract;
 }
 
 enum FieldKind
