@@ -1508,11 +1508,16 @@ class Parser
     return args;
   }
 
-  function parseFunctionDecl()
+  function parseFunctionDecl(isAbstract:Bool = false)
   {
     ensure(TPOpen);
     var args = parseFunctionArgs();
     var ret = null;
+    var inf = {
+      args: args,
+      ret: ret,
+      body: null
+    };
     if (allowTypes)
     {
       var tk = token();
@@ -1520,11 +1525,16 @@ class Parser
       else
         ret = parseType();
     }
-    return {
-      args: args,
-      ret: ret,
-      body: parseExpr()
-    };
+    if (isAbstract)
+    {
+      if (!maybe(TSemicolon)) inf.body = parseExpr();
+    }
+    else
+    {
+      // Force parse the body expression
+      inf.body = parseExpr();
+    }
+    return inf;
   }
 
   function parsePath()
@@ -1858,7 +1868,7 @@ class Parser
   {
     var meta = parseMetadata();
     var ident = getIdent();
-    var isPrivate = false, isExtern = false, isFinal = false;
+    var isPrivate = false, isExtern = false, isFinal = false, isAbstract = false;
 
     while (true)
     {
@@ -1873,6 +1883,8 @@ class Parser
         case "final":
           if (isFinal) error(EDuplicateAccessModifier("final"), currentPos, currentPos);
           isFinal = true;
+        case "abstract":
+          isAbstract = true;
         default:
           break;
       }
@@ -2016,6 +2028,7 @@ class Parser
           isPrivate: isPrivate,
           isExtern: isExtern,
           isFinal: isFinal,
+          isAbstract: isAbstract,
 
           pkg: [],
           imports: [],
@@ -2122,76 +2135,10 @@ class Parser
           isPrivate: isPrivate,
           extend: extend,
           fields: fields,
-          isExtern: isExtern,
           isFinal: isFinal,
+          isExtern: isExtern,
           pkg: [],
         });
-      case "abstract":
-        var name:String = getIdent();
-
-        if (name == "class")
-        {
-          name = getIdent();
-          var params = parseParams();
-          var extend = null;
-          var implement = [];
-
-          while (true)
-          {
-            var t = token();
-            switch (t)
-            {
-              case TId("extends"):
-                if (extend != null) error(ECustom("Cannot extend several classes"), currentPos, currentPos);
-                extend = parseType();
-              case TId("implements"):
-                implement.push(parseType());
-              default:
-                push(t);
-                break;
-            }
-          }
-
-          var fields = [];
-
-          ensure(TBrOpen);
-          while (!maybe(TBrClose))
-          {
-            var newField:FieldDecl = parseAbstractField();
-
-            for (field in fields)
-            {
-              if (field.name == newField.name)
-              {
-                error(ECustom('Duplicate field declaration: ${newField.name}'), currentPos, currentPos);
-              }
-            }
-            fields.push(newField);
-          }
-          return DAbstractClass({
-            name: name,
-            meta: meta,
-            params: params,
-            extend: extend,
-            implement: implement,
-            fields: fields,
-            isPrivate: isPrivate,
-            isExtern: isExtern,
-            isFinal: isFinal,
-
-            pkg: [],
-            imports: [],
-            importsToValidate: [],
-            usings: [],
-            usingsToValidate: [],
-            staticFields: [],
-          });
-        }
-        else
-        {
-          // No generic abstracts.... yet!
-          return null;
-        }
       default:
         unexpected(TId(ident));
     }
@@ -2266,6 +2213,8 @@ class Parser
             if (!access.contains(APrivate) && !access.contains(APublic)) access.push(APrivate);
 
             var name = getIdent();
+            var inf = parseFunctionDecl(access.contains(AAbstract));
+            maybe(TSemicolon);
 
             checkName(name, id);
 
@@ -2537,147 +2486,6 @@ class Parser
               }),
             };
 
-          default:
-            unexpected(TId(id));
-            break;
-        }
-      }
-    }
-    return null;
-  }
-
-  function parseAbstractField():Null<FieldDecl>
-  {
-    var meta = parseMetadata();
-    var access = [];
-    while (true)
-    {
-      var id = getIdent();
-      var mod = stringToModifier(id);
-      if (mod != null)
-      {
-        if (mod == APublic && access.contains(APrivate))
-        {
-          error(EConflictingAccessModifier("public"), currentPos, currentPos);
-        }
-        else if (mod == APrivate && access.contains(APublic))
-        {
-          error(EConflictingAccessModifier("private"), currentPos, currentPos);
-        }
-        else if (access.contains(mod))
-        {
-          error(EDuplicateAccessModifier(id), currentPos, currentPos);
-        }
-        else
-        {
-          access.push(mod);
-        }
-      }
-      else
-      {
-        switch (id)
-        {
-          case "function":
-            if (access.contains(AOverride) && access.contains(AStatic))
-            {
-              error(EInvalidAccessorCombination(['override', 'static']), currentPos, currentPos);
-            }
-
-            // Default private if there is none specified.
-            if (!access.contains(APrivate) && !access.contains(APublic)) access.push(APrivate);
-
-            var name = getIdent();
-
-            ensure(TPOpen);
-            var args = parseFunctionArgs();
-            var ret = null;
-            var inf = {
-              args: args,
-              ret: ret,
-              body: null
-            };
-            if (allowTypes)
-            {
-              var tk = token();
-              if (tk != TDoubleDot) push(tk);
-              else
-                ret = parseType();
-            }
-            if (!maybe(TSemicolon))
-            {
-              inf.body = parseExpr();
-            }
-
-            return {
-              name: name,
-              meta: meta,
-              access: access,
-              kind: KFunction({
-                args: inf.args,
-                expr: inf.body,
-                ret: inf.ret,
-                isdynamic: access.contains(ADynamic),
-                isfinal: access.contains(AFinal),
-              }),
-            }
-          case "var", "final":
-            var name = getIdent();
-            var get = null, set = null;
-            if (maybe(TPOpen))
-            {
-              get = getIdent();
-              ensure(TComma);
-              set = getIdent();
-              ensure(TPClose);
-            }
-            var type = maybe(TDoubleDot) ? parseType() : null;
-            var expr = maybe(TOp("=")) ? parseExpr() : null;
-
-            if (expr != null)
-            {
-              if (isBlock(expr)) maybe(TSemicolon);
-              else
-                ensure(TSemicolon);
-            }
-            else if (type != null && type.match(CTAnon(_)))
-            {
-              maybe(TSemicolon);
-            }
-            else
-              ensure(TSemicolon);
-
-            #if POLYMOD_STRICT_SYNTAX
-            if (access.contains(AInline) && !access.contains(AStatic))
-            {
-              error(ECustom('Invalid modifier: inline on non-static variable'), currentPos, currentPos);
-            }
-            #end
-
-            if (access.contains(AOverride)) error(EInvalidVariableAccessor("override"), currentPos, currentPos);
-
-            if (access.contains(AMacro)) error(EInvalidVariableAccessor("macro"), currentPos, currentPos);
-
-            if (access.contains(ADynamic)) error(EInvalidVariableAccessor("dynamic"), currentPos, currentPos);
-
-            if (access.contains(AAbstract)) error(EInvalidVariableAccessor("abstract"), currentPos, currentPos);
-
-            // Default private if there is none specified.
-            if (!access.contains(APrivate) && !access.contains(APublic)) access.push(APrivate);
-
-            checkRequireMeta(meta, name, 'Field');
-
-            return {
-              name: name,
-              meta: meta,
-              access: access,
-              kind: KVar({
-                get: get,
-                set: set,
-                type: type,
-                expr: expr,
-                isfinal: access.contains(AFinal)
-              }),
-            };
           default:
             unexpected(TId(id));
             break;
