@@ -59,9 +59,9 @@ class Interp
    * The origin each scripted class was parsed from, like `hscriptClass(scripts/foo.hxc)`.
    */
   public static final scriptClassOrigins:Map<String, String> = new Map<String, String>();
+
   private static var _scriptEnumDescriptors:SafeMap<EnumDecl> = new SafeMap<EnumDecl>();
   private static var _scriptTypedefs:Map<String, Bool> = new Map<String, Bool>();
-
   public static var registryStamp:Int = 0;
   public static var nullSafeAccess:Bool = false;
 
@@ -106,35 +106,31 @@ class Interp
   }
 
   static var _scriptInterfaceDescriptors:SafeMap<InterfaceDecl> = new SafeMap<InterfaceDecl>();
-
   static var allowMetadataControlList:SafeMap<ClassAccessControl> = new SafeMap<ClassAccessControl>();
   static var accessMetadataControlList:SafeMap<ClassAccessControl> = new SafeMap<ClassAccessControl>();
-
   static var _scriptPersistentFields:SafeMap<Map<String, Dynamic>> = new SafeMap<Map<String, Dynamic>>();
-
   static var _staticFieldDeclCache:SafeMap<FieldDecl> = new SafeMap<FieldDecl>();
-
   static var _classDeclUsingCache:SafeMap<Map<String, PolymodScriptClass.StaticExtensionDispatcher>> = new SafeMap<Map<String, PolymodScriptClass.StaticExtensionDispatcher>>();
-
   static var _deprecatedTypes:SafeMap<String> = new SafeMap<String>();
   static var _deprecatedFields:SafeMap<Map<String, String>> = new SafeMap<Map<String, String>>();
 
   var _cachedDeprecatedTypes:Array<String> = [];
   var _cachedDeprecatedFields:Map<String, Array<String>> = [];
-
   var _propTrack:Map<String, Bool> = [];
 
   static var defaultVariables:Map<String, Dynamic>;
 
   public var variables:Map<String, Dynamic>;
   public var functions:Map<String, Dynamic>;
+
   var currentFunction:Null<String> = null;
   var locals:Map<String, LocalVar>;
   var binops:Map<String, Expr->Expr->Dynamic>;
   var unops:Map<String, Expr->Bool->Dynamic>;
   var depth:Int;
   var inTry:Bool;
-  var declared:Array<{n:String, old:LocalVar}>;
+  var declared:Array<
+    {n:String, old:LocalVar}>;
   var returnValue:Dynamic;
   #if hscriptPos
   var curExpr:Expr;
@@ -142,10 +138,8 @@ class Interp
   var inSwitchBinop:Bool = false;
   var inSwitchCase:Bool = false;
   var curSwitchBinopValue:Null<Dynamic>;
-
   var inPrivateAccess:Bool = false;
   var inNoPrivateAccess:Bool = false;
-
   var inBypassAccessor:Bool = false;
 
   function getClassDecl():Null<ClassDecl>
@@ -196,14 +190,22 @@ class Interp
       return Type.createInstance(defaultVariables.get(cl), args);
     }
 
-    function tryBuildClass(clsRef:PolymodStaticClassReference, args:Array<Dynamic>):Null<Dynamic>
+    function tryBuildClass(clsRef:PolymodStaticClassReference,
+      args:Array<Dynamic>):Null<Dynamic>
     {
-      checkTypeForDeprecation(clsRef.getFullyQualifiedName());
+      if (clsRef.cls.isAbstract)
+      {
+        // Abstracts can't be instantiated.
+        error(ECustom('"${clsRef.cls.name}" is an abstract class and cannot be constructed.'));
+        return null;
+      }
       if (!inPrivateAccess && clsRef.cls != getClassDecl() && !clsRef.canInstantiate)
       {
         error(EPrivateConstructor(clsRef.cls.name));
         return null;
       }
+      checkTypeForDeprecation(clsRef.getFullyQualifiedName());
+
       return clsRef.instantiate(args);
     }
 
@@ -373,10 +375,8 @@ class Interp
       var v = cast(o, PolymodEnum.PolymodEnumValue);
       return PolymodScriptClass.resolveUsingFunction(v.parentEnum.usingFunctionsCache, f, o) != null;
     }
-
     @:privateAccess
-    if (_proxy != null && PolymodScriptClass.resolveUsingFunction(_proxy._cachedUsingFunctions, f, o) != null)
-      return true;
+    if (_proxy != null && PolymodScriptClass.resolveUsingFunction(_proxy._cachedUsingFunctions, f, o) != null) return true;
 
     if (_classDeclOverride != null)
     {
@@ -480,7 +480,8 @@ class Interp
   /**
    * Call a super-function of an object.
    */
-  @:noInline function fcall_super(o:Dynamic, f:String, args:Array<Dynamic>):Dynamic
+  @:noInline
+  function fcall_super(o:Dynamic, f:String, args:Array<Dynamic>):Dynamic
   {
     if (_proxy.findSuperFunction(f) == null && hasUsingFallback(o, f))
     {
@@ -501,7 +502,8 @@ class Interp
   /**
    * Call a static function of an abstract.
    */
-  @:noInline function fcall_staticAbstract(object:Dynamic, func:String, args:Array<Dynamic>):Dynamic
+  @:noInline
+  function fcall_staticAbstract(object:Dynamic, func:String, args:Array<Dynamic>):Dynamic
   {
     var ref:PolymodStaticAbstractReference = cast(object, PolymodStaticAbstractReference);
     try
@@ -518,7 +520,8 @@ class Interp
   /**
    * Call a function of a static class reference.
    */
-  @:noInline function fcall_staticClass(object:Dynamic, func:String, args:Array<Dynamic>):Dynamic
+  @:noInline
+  function fcall_staticClass(object:Dynamic, func:String, args:Array<Dynamic>):Dynamic
   {
     var ref:PolymodStaticClassReference = cast(object, PolymodStaticClassReference);
     if (!PolymodScriptClass.hasScriptClassStaticFunction(ref.getFullyQualifiedName(), func))
@@ -531,7 +534,8 @@ class Interp
   /**
    * Handle calling `.bind()` on a function to make a new function with pre-filled arguments.
    */
-  @:noInline function fcall_bind(object:Dynamic, args:Array<Dynamic>):Dynamic
+  @:noInline
+  function fcall_bind(object:Dynamic, args:Array<Dynamic>):Dynamic
   {
     return Reflect.makeVarArgs((bindArgs:Array<Dynamic>) ->
     {
@@ -543,7 +547,8 @@ class Interp
   /**
    * Perform special fallback behavior for when `fcall()` doesn't find a function to call.
    */
-  @:noInline function fcall_fallback(o:Dynamic, f:String, args:Array<Dynamic>, err:Null<Error>):Dynamic
+  @:noInline
+  function fcall_fallback(o:Dynamic, f:String, args:Array<Dynamic>, err:Null<Error>):Dynamic
   {
     #if html5
     // HTML5-specific function handling!
@@ -605,7 +610,6 @@ class Interp
       return fcall_bind(o, args);
     }
 
-
     // Throw a different error if the object is a scripted class vs a native class.
     if (isHScriptedClass(o))
     {
@@ -630,8 +634,9 @@ class Interp
   {
     if (oScriptCls == null) return false;
 
-    return (PolymodScriptClass.blacklistedScriptClassStaticFields.get(oScriptCls)?.contains(field) ?? false)
-      || (PolymodScriptClass.blacklistedScriptClassInstanceFields.get(oScriptCls)?.contains(field) ?? false);
+    return
+      (PolymodScriptClass.blacklistedScriptClassStaticFields.get(oScriptCls)?.contains(field) ?? false)
+        || (PolymodScriptClass.blacklistedScriptClassInstanceFields.get(oScriptCls)?.contains(field) ?? false);
   }
 
   /**
@@ -868,14 +873,14 @@ class Interp
     }
 
     // Filter fields to see which have the `@:unreflective` metadata.
-    var staticFields:Array<String> = [for (field in cls.staticFields.filter((f) -> f.meta.length > 0 && f.meta.findIndex((m) -> return m.name == ':unreflective') != -1)) field.name];
-    var instanceFields:Array<String> = [for (field in cls.fields.filter((f) -> f.meta.length > 0 && f.meta.findIndex((m) -> return m.name == ':unreflective') != -1)) field.name];
+    var staticFields:Array<String> = [for (field in cls.staticFields.filter(
+      (f) -> f.meta.length > 0 && f.meta.findIndex((m) -> return m.name == ':unreflective') != -1)) field.name];
+    var instanceFields:Array<String> = [for (field in cls.fields.filter(
+      (f) -> f.meta.length > 0 && f.meta.findIndex((m) -> return m.name == ':unreflective') != -1)) field.name];
 
-    if (staticFields.length > 0)
-      Polymod.blacklistScriptClassStaticFields(clsName, staticFields);
+    if (staticFields.length > 0) Polymod.blacklistScriptClassStaticFields(clsName, staticFields);
 
-    if (instanceFields.length > 0)
-      Polymod.blacklistScriptClassInstanceFields(clsName, instanceFields);
+    if (instanceFields.length > 0) Polymod.blacklistScriptClassInstanceFields(clsName, instanceFields);
   }
 
   static function registerDeprecatedFields(path:String):Void
@@ -940,6 +945,7 @@ class Interp
       }
     }
   }
+
   static function registerScriptClass(c:ClassDecl)
   {
     var name = Util.getFullyQualifiedName(c);
@@ -1073,14 +1079,19 @@ class Interp
     {
       var persistentFields:Null<Map<String, Dynamic>> = null;
 
-      var persistentFieldDecls:Array<FieldDecl> = decl.staticFields.filter((f) -> f.meta.length > 0 && (f.meta.findIndex((m) -> m.name == ':persistent') != -1));
+      var persistentFieldDecls:Array<FieldDecl> = decl.staticFields.filter(
+        (f) -> f.meta.length > 0 && (f.meta.findIndex((m) -> m.name == ':persistent') != -1)
+      );
       for (field in persistentFieldDecls)
       {
         switch (field.kind)
         {
           case KVar(v):
-            if (v.set != null && (v.set == 'never' || v.set == 'set' && v.get != null && v.get == 'get') && field.meta.findIndex((m) -> m.name == ':isVar') == -1)
-              continue;
+            if (
+              v.set != null
+              && (v.set == 'never' || v.set == 'set' && v.get != null && v.get == 'get')
+              && field.meta.findIndex((m) -> m.name == ':isVar') == -1
+            ) continue;
 
             var value:Dynamic = PolymodScriptClass.getScriptClassStaticField(key, field.name);
 
@@ -1091,8 +1102,7 @@ class Interp
         }
       }
 
-      if (persistentFields != null)
-        _scriptPersistentFields.set(key, persistentFields);
+      if (persistentFields != null) _scriptPersistentFields.set(key, persistentFields);
     }
   }
 
@@ -1137,7 +1147,6 @@ class Interp
     _scriptTypedefs.clear();
     registryStamp++;
 
-
     // Also clear the imports from the import.hx files.
     _scriptClassImports.clear();
     _scriptClassUsings.clear();
@@ -1164,8 +1173,7 @@ class Interp
   {
     for (key => fieldVal in _scriptPersistentFields)
     {
-      if (!_scriptClassDescriptors.exists(key))
-        continue;
+      if (!_scriptClassDescriptors.exists(key)) continue;
 
       var decl:ClassDecl = _scriptClassDescriptors.get(key);
       for (name => v in fieldVal)
@@ -1324,9 +1332,14 @@ class Interp
 
       if (declarePrevious)
       {
-        this.declared.push({ n: a.name, old: this.locals.get(a.name) });
+        this.declared.push({
+          n: a.name,
+          old: this.locals.get(a.name)
+        });
       }
-      this.locals.set(a.name, { r: value });
+      this.locals.set(a.name, {
+        r: value
+      });
       i++;
     }
   }
@@ -1337,7 +1350,9 @@ class Interp
     return assignValue(e1, expr(e2));
   }
 
-  function assignValue(e1:Expr, v:Dynamic, _abstractInlineAssign:Bool = false):Null<Dynamic>
+  function assignValue(e1:Expr,
+    v:Dynamic,
+    _abstractInlineAssign:Bool = false):Null<Dynamic>
   {
     switch (Tools.expr(e1))
     {
@@ -1462,7 +1477,10 @@ class Interp
             if (ref == null) ref = PolymodStaticClassReference.tryBuild(importedClass.pkg.join('.'));
             if (ref != null)
             {
-              if (ref is PolymodStaticClassReference && assignPrivateStaticSet(cast(ref, PolymodStaticClassReference).getFullyQualifiedName(), id, v)) return v;
+              if (
+                ref is PolymodStaticClassReference
+                && assignPrivateStaticSet(cast(ref, PolymodStaticClassReference).getFullyQualifiedName(), id, v)
+              ) return v;
               return set(ref, path[path.length - 1], v);
             }
           }
@@ -1655,7 +1673,6 @@ class Interp
           }
         }
 
-
         // Fallback to local variable or static field
         var l = locals.get(id);
         v = fop(expr(e1), expr(e2));
@@ -1837,8 +1854,7 @@ class Interp
           var fullClassName = cast(obj, PolymodStaticClassReference).getFullyQualifiedName();
           var newVal = v;
 
-          if (prefix)
-            newVal += delta;
+          if (prefix) newVal += delta;
           else
             newVal = v + delta;
 
@@ -2028,8 +2044,7 @@ class Interp
       }
       else if (!_proxy._superConstructorCalled)
       {
-        if (_proxy._c.extend == null)
-          error(EClassInvalidSuper);
+        if (_proxy._c.extend == null) error(EClassInvalidSuper);
 
         _proxy._superConstructorCalled = true;
         if (Std.isOfType(_proxy.superClass, PolymodScriptClass))
@@ -2039,7 +2054,9 @@ class Interp
         }
         else
         {
-          return Reflect.makeVarArgs(_proxy.createSuperClass); // We can't get a native class constructor at runtime right now unfortunately, so we just return the class itself to instantiate it.
+          return Reflect.makeVarArgs(
+            _proxy.createSuperClass
+          ); // We can't get a native class constructor at runtime right now unfortunately, so we just return the class itself to instantiate it.
         }
       }
       else
@@ -2202,8 +2219,7 @@ class Interp
           return error(EBlacklistedField(id));
         }
 
-        if (inBypassAccessor)
-          return Reflect.field(_proxy.superClass, id);
+        if (inBypassAccessor) return Reflect.field(_proxy.superClass, id);
         else
           return Reflect.getProperty(_proxy.superClass, id);
       }
@@ -2287,7 +2303,6 @@ class Interp
     return null;
   }
 
-
   /**
    * Tries to resolve the type of an imported class, which will end up in `cls`, `enm` or `abs`.
    * @param importedClass The import to resolve.
@@ -2342,7 +2357,7 @@ class Interp
         {
           #if POLYMOD_WHITE_LIST
           var resultClsPath = Type.getClassName(resultCls);
-          if (#if POLYMOD_CPPIA !PolymodCppiaClassReference.hasCppiaClass(resultClsPath) && #end !PolymodScriptClass.importWhitelist.contains(resultClsPath))
+          if (#if POLYMOD_CPPIA !PolymodCppiaClassReference.hasCppiaClass(resultClsPath) && #end!PolymodScriptClass.importWhitelist.contains(resultClsPath))
           {
             return false; // the class isn't in the whitlist and isn't cppia class.
           }
@@ -2507,17 +2522,18 @@ class Interp
         return expr_EForGen(it, e);
       case EEReg(r, opt):
         return expr_EEReg(r, opt);
-
     }
     return null;
   }
 
-  @:noInline function expr_EEReg(r:String, opt:String):EReg
+  @:noInline
+  function expr_EEReg(r:String, opt:String):EReg
   {
     return new EReg(r, opt);
   }
 
-  @:noInline function expr_EForGen(it:Expr, e:Expr):Null<Dynamic>
+  @:noInline
+  function expr_EForGen(it:Expr, e:Expr):Null<Dynamic>
   {
     Tools.getKeyIterator(it, (vk, vv, it) ->
     {
@@ -2534,21 +2550,25 @@ class Interp
     return null;
   }
 
-  @:noInline function expr_ENew(cl:String, params:Array<Expr>):Null<Dynamic>
+  @:noInline
+  function expr_ENew(cl:String, params:Array<Expr>):Null<Dynamic>
   {
     var a = new Array();
     for (e in params) a.push(expr(e));
     return cnew(cl, a);
   }
 
-  @:noInline function expr_EObject(fl:Array<{name:String, e:Expr}>):Null<Dynamic>
+  @:noInline
+  function expr_EObject(fl:Array<
+    {name:String, e:Expr}>):Null<Dynamic>
   {
     var o = {};
     for (f in fl) set(o, f.name, expr(f.e));
     return o;
   }
 
-  @:noInline function expr_EArray(e:Expr, index:Expr):Null<Dynamic>
+  @:noInline
+  function expr_EArray(e:Expr, index:Expr):Null<Dynamic>
   {
     // NOTE: This is for array ACCESS, not array declaration.
 
@@ -2565,7 +2585,8 @@ class Interp
     return arr[index];
   }
 
-  @:noInline function expr_EFunction(params:Array<Argument>, fexpr:Expr, ?name:String, ?ret:CType):Null<Dynamic>
+  @:noInline
+  function expr_EFunction(params:Array<Argument>, fexpr:Expr, ?name:String, ?ret:CType):Null<Dynamic>
   {
     var capturedLocals = duplicate(this.locals);
     var capturedCallObject = this._nextCallObject;
@@ -2574,7 +2595,7 @@ class Interp
     var me = this;
 
     // This CREATES a new function in memory, that we call later.
-    var newFun:Dynamic = Reflect.makeVarArgs((args:Array<Dynamic>)->
+    var newFun:Dynamic = Reflect.makeVarArgs((args:Array<Dynamic>) ->
     {
       if (args == null) args = [];
 
@@ -2699,7 +2720,9 @@ class Interp
     return newFun;
   }
 
-  @:noInline function expr_ETry(e:Expr, catches:Array<{name:String, t:Null<CType>, e:Expr}>):Null<Dynamic>
+  @:noInline
+  function expr_ETry(e:Expr, catches:Array<
+    {name:String, t:Null<CType>, e:Expr}>):Null<Dynamic>
   {
     var old = declared.length;
     var oldTry = inTry;
@@ -2725,7 +2748,8 @@ class Interp
     }
   }
 
-  @:noInline function expr_EConst(c:Const):Null<Dynamic>
+  @:noInline
+  function expr_EConst(c:Const):Null<Dynamic>
   {
     switch (c)
     {
@@ -2740,7 +2764,8 @@ class Interp
     }
   }
 
-  @:noInline function expr_EIdent(id:String):Null<Dynamic>
+  @:noInline
+  function expr_EIdent(id:String):Null<Dynamic>
   {
     if (id == '_' && inSwitchBinop)
     {
@@ -2784,7 +2809,6 @@ class Interp
               if (!hasIsVar) return error(EPropVarNotReal(id));
 
             case 'null':
-
           }
         }
       }
@@ -2796,7 +2820,8 @@ class Interp
     return resolve(id);
   }
 
-  @:noInline function expr_EVar(e:Expr):Null<Dynamic>
+  @:noInline
+  function expr_EVar(e:Expr):Null<Dynamic>
   {
     switch (Tools.expr(e))
     {
@@ -2901,7 +2926,11 @@ class Interp
     return null;
   }
 
-  @:noInline function expr_ESwitch(e:Expr, cases:Array<{values:Array<Expr>, guard:Expr, expr:Expr}>, ?defaultExpr:Expr):Null<Dynamic>
+  @:noInline
+  function expr_ESwitch(e:Expr,
+    cases:Array<
+      {values:Array<Expr>, guard:Expr, expr:Expr}>,
+    ?defaultExpr:Expr):Null<Dynamic>
   {
     var val:Dynamic = expr(e);
 
@@ -2959,7 +2988,8 @@ class Interp
     return val;
   }
 
-  @:noInline function expr_ECall(e:Expr, params:Array<Expr>):Null<Dynamic>
+  @:noInline
+  function expr_ECall(e:Expr, params:Array<Expr>):Null<Dynamic>
   {
     switch (Tools.expr(e))
     {
@@ -3042,7 +3072,8 @@ class Interp
     }
   }
 
-  @:noInline function expr_EBlock(exprs:Array<Expr>):Null<Dynamic>
+  @:noInline
+  function expr_EBlock(exprs:Array<Expr>):Null<Dynamic>
   {
     var old = declared.length;
     var v = null;
@@ -3051,7 +3082,8 @@ class Interp
     return v;
   }
 
-  @:noInline function expr_EField(e:Expr, f:String):Null<Dynamic>
+  @:noInline
+  function expr_EField(e:Expr, f:String):Null<Dynamic>
   {
     try
     {
@@ -3065,21 +3097,24 @@ class Interp
     }
   }
 
-  @:noInline function expr_EBinop(op:String, e1:Expr, e2:Expr):Null<Dynamic>
+  @:noInline
+  function expr_EBinop(op:String, e1:Expr, e2:Expr):Null<Dynamic>
   {
     var fop = binops.get(op);
     if (fop == null) error(EInvalidOp(op));
     return fop(e1, e2);
   }
 
-  @:noInline function expr_EUnop(op:String, prefix:Bool, e:Expr):Null<Dynamic>
+  @:noInline
+  function expr_EUnop(op:String, prefix:Bool, e:Expr):Null<Dynamic>
   {
     var fop = unops.get(op);
     if (fop == null) error(EInvalidOp(op));
     return fop(e, prefix);
   }
 
-  @:noInline function expr_EMeta(name:String, args:Array<Expr>, e:Expr):Null<Dynamic>
+  @:noInline
+  function expr_EMeta(name:String, args:Array<Expr>, e:Expr):Null<Dynamic>
   {
     switch (name)
     {
@@ -3211,13 +3246,15 @@ class Interp
               }
               else
               {
-                return new Map<{}, Dynamic>();
+                return new Map<
+                  {}, Dynamic>();
               }
           }
         }
 
       case CTAnon(_):
-        return new Map<{}, Dynamic>();
+        return new Map<
+          {}, Dynamic>();
 
       default:
         // Whatever.
@@ -3226,7 +3263,8 @@ class Interp
     return makeMap([], [], keyType);
   }
 
-  @:noInline function expr_EArrayDecl(entries:Array<Expr>, ?typeHint:CType):Dynamic
+  @:noInline
+  function expr_EArrayDecl(entries:Array<Expr>, ?typeHint:CType):Dynamic
   {
     var hasElements:Bool = entries.length > 0;
     var hasMapElements:Bool = hasElements && Tools.expr(entries[0]).match(EBinop('=>', _, _));
@@ -3262,12 +3300,11 @@ class Interp
               {
                 var err:String = 'Invalid expression in array initialization (expected no key=>value pairs, got ${Printer.toString(entries[0])})';
                 error(ECustom(err));
-
               }
               else
               {
                 // Simply create an array of elements without special typing.
-                return [for (entry in entries) expr(entry)];
+                return[for (entry in entries) expr(entry)];
               }
             }
           }
@@ -3278,10 +3315,11 @@ class Interp
 
     if (hasMapElements) return expr_EMap(entries);
 
-    return [for (entry in entries) expr(entry)];
+    return[for (entry in entries) expr(entry)];
   }
 
-  @:noInline function expr_EComprehension(body:Expr, isMap:Bool, ?typeHint:CType):Dynamic
+  @:noInline
+  function expr_EComprehension(body:Expr, isMap:Bool, ?typeHint:CType):Dynamic
   {
     var entries:Array<Dynamic> = [];
     var keys:Array<Dynamic> = [];
@@ -3368,8 +3406,10 @@ class Interp
       case EVar(n), EFinal(n, _, _):
         var isFinal = switch (Tools.expr(v))
         {
-          case EFinal(_): true;
-          default: false;
+          case EFinal(_):
+            true;
+          default:
+            false;
         };
         declared.push({
           n: n,
@@ -3428,7 +3468,9 @@ class Interp
             old: locals.get(ident)
           });
         }
-        locals.set(ident, {r: val});
+        locals.set(ident, {
+          r: val
+        });
 
         return true;
 
@@ -3460,17 +3502,19 @@ class Interp
       case ECall(e, params) if (isEnumValue):
         var constName:String = switch (Tools.expr(e))
         {
-          case EField(_, f): f;
-          case EIdent(id): id;
-          default: null;
+          case EField(_, f):
+            f;
+          case EIdent(id):
+            id;
+          default:
+            null;
         }
 
         var valConstructor:String = isScriptEnumValue ? val.value : Type.enumConstructor(val);
         if (valConstructor == constName)
         {
           var enumParams:Array<Dynamic> = null;
-          if (isScriptEnumValue)
-            enumParams = cast(val, PolymodEnum.PolymodEnumValue).args.copy();
+          if (isScriptEnumValue) enumParams = cast(val, PolymodEnum.PolymodEnumValue).args.copy();
           else
             enumParams = Type.enumParameters(val);
 
@@ -3581,26 +3625,34 @@ class Interp
         {
           var exprToUse:Expr = switch (Tools.expr(e2))
           {
-            case EIdent('_'): valExpr;
-            default: e2;
+            case EIdent('_'):
+              valExpr;
+            default:
+              e2;
           }
 
           var val2:Dynamic = expr(exprToUse);
           return switch (op)
           {
-            case '==': evalSwitchCase(curSwitchBinopValue, exprToUse);
-            case '!=': !evalSwitchCase(curSwitchBinopValue, exprToUse);
-            case '<':  curSwitchBinopValue < val2;
-            case '<=': curSwitchBinopValue <= val2;
-            case '>': curSwitchBinopValue > val2;
-            case '>=': curSwitchBinopValue >= val2;
-            default: false;
+            case '==':
+              evalSwitchCase(curSwitchBinopValue, exprToUse);
+            case '!=':
+              !evalSwitchCase(curSwitchBinopValue, exprToUse);
+            case '<':
+              curSwitchBinopValue < val2;
+            case '<=':
+              curSwitchBinopValue <= val2;
+            case '>':
+              curSwitchBinopValue > val2;
+            case '>=':
+              curSwitchBinopValue >= val2;
+            default:
+              false;
           }
         }
       default:
         var caseVal = expr(v);
-        if (caseVal == val)
-          return true;
+        if (caseVal == val) return true;
     }
     return false;
   }
@@ -3631,11 +3683,15 @@ class Interp
     }
   }
 
-  function evalSwitchObject(e:Expr, val:Dynamic, ?localBindings:Map<String, LocalVar>):{match:Bool, ?locals:Map<String, LocalVar>}
+  function evalSwitchObject(e:Expr,
+    val:Dynamic,
+    ?localBindings:Map<String, LocalVar>):
+      {match:Bool, ?locals:Map<String, LocalVar>}
   {
     var isObject:Bool = false;
     var arrayExpr:Array<Expr> = [];
-    var objects:Array<{name:String, e:Expr}> = [];
+    var objects:Array<
+      {name:String, e:Expr}> = [];
     var length:Int = 0;
 
     switch (Tools.expr(e))
@@ -3644,22 +3700,24 @@ class Interp
         arrayExpr = entries.copy();
         length = entries.length;
 
-        if (!(val is Array && val.length == entries.length))
-          return {match: false};
+        if (!(val is Array && val.length == entries.length)) return {
+          match: false
+        };
       case EObject(fl):
         isObject = true;
         objects = fl.copy();
         length = fl.length;
 
-        if (!Reflect.isObject(val))
-          return {match: false, locals: []};
+        if (!Reflect.isObject(val)) return {
+          match: false,
+          locals: []
+        };
       default:
     }
 
     // Ditto above but instead for named objects.
     var localBounds:Map<String, LocalVar> = [];
-    for (k => v in localBindings ?? [])
-      localBounds.set(k, v);
+    for (k => v in localBindings ?? []) localBounds.set(k, v);
 
     function setLocalVar(name:String, v:Dynamic):Void
     {
@@ -3671,7 +3729,9 @@ class Interp
       {
         // This is a bound wildcard variable.
         // We'll add it to the local scope for if the user continues to use it inside the match case.
-        localBounds.set(name, {r: v});
+        localBounds.set(name, {
+          r: v
+        });
       }
     }
 
@@ -3696,30 +3756,35 @@ class Interp
           setLocalVar(v, indexVal);
         case EArrayDecl(entries):
           var result = evalSwitchObject(e, indexVal, localBounds);
-          if (!result.match)
-            return {match: false}
+          if (!result.match) return {
+            match: false
+          }
 
           // Retrieve the local var bindings from the array val.
-          for (k => v in result.locals ?? [])
-            setLocalVar(k, v.r);
+          for (k => v in result.locals ?? []) setLocalVar(k, v.r);
 
         case EObject(fl):
           var result = evalSwitchObject(e, indexVal, localBounds);
-          if (!result.match)
-            return {match: false};
+          if (!result.match) return {
+            match: false
+          };
 
           // Retrieve the local var bindings from the object val.
-          for (k => v in result.locals ?? [])
-            setLocalVar(k, v.r);
+          for (k => v in result.locals ?? []) setLocalVar(k, v.r);
 
         default:
           if (indexVal != expr(e))
           {
-            return {match: false};
+            return {
+              match: false
+            };
           }
       }
     }
-    return {match: true, locals: localBounds};
+    return {
+      match: true,
+      locals: localBounds
+    };
   }
 
   /**
@@ -3793,7 +3858,7 @@ class Interp
 
     #if POLYMOD_WHITE_LIST
     var clsName = cls == null ? '' : Type.getClassName(cls);
-    if (#if POLYMOD_CPPIA !PolymodCppiaClassReference.hasCppiaClass(clsName) && #end !PolymodScriptClass.importWhitelist.contains(clsName) && clsName != '')
+    if (#if POLYMOD_CPPIA !PolymodCppiaClassReference.hasCppiaClass(clsName) && #end!PolymodScriptClass.importWhitelist.contains(clsName) && clsName != '')
     {
       error(EBlacklistedModule(path));
       return null;
@@ -3967,11 +4032,9 @@ class Interp
 
   function makeMap(keys:Array<Dynamic>, values:Array<Dynamic>, ?typeHint:CType):Null<Dynamic>
   {
-    if (keys.length != values.length)
-      error(ECustom('The map keys and values must have the same number of elements'));
+    if (keys.length != values.length) error(ECustom('The map keys and values must have the same number of elements'));
 
-    if (typeHint != null && keys.length + values.length == 0)
-      return makeMapEmpty(typeHint);
+    if (typeHint != null && keys.length + values.length == 0) return makeMapEmpty(typeHint);
 
     var isAllString:Bool = true;
     var isAllInt:Bool = true;
@@ -4016,11 +4079,9 @@ class Interp
   function checkPrivateAccess(o:Dynamic, f:String):Bool
   {
     // If we're in a private access block, automatically allow it.
-    if (inPrivateAccess && !inNoPrivateAccess)
-      return true;
+    if (inPrivateAccess && !inNoPrivateAccess) return true;
 
-    if (checkAccessControl(o, f))
-      return true;
+    if (checkAccessControl(o, f)) return true;
 
     // First, script classes.
     if (Std.isOfType(o, PolymodStaticClassReference))
@@ -4028,8 +4089,7 @@ class Interp
       var ref:PolymodStaticClassReference = cast(o, PolymodStaticClassReference);
 
       // We are retrieving this field within the same script class context.
-      if (ref.cls == getClassDecl())
-        return true;
+      if (ref.cls == getClassDecl()) return true;
 
       var field:Null<FieldDecl> = PolymodScriptClass.scriptInterp.getScriptClassStaticFieldDecl(ref.getFullyQualifiedName(), f);
       if (field != null && field.access.contains(APrivate))
@@ -4045,12 +4105,13 @@ class Interp
       var proxyTopASC:PolymodAbstractScriptClass = _proxy?.getMostTopASC();
       var clsName:String = proxyTopASC?.fullyQualifiedName ?? getClassFullyQualifiedName();
 
-      if (ref.fullyQualifiedName == clsName)
-        return true;
+      if (ref.fullyQualifiedName == clsName) return true;
 
       // If this script class shares the same superclasses with this class we're in (inheritance) then we can access it if the field is any of those.
       var superClasses:Array<String> = PolymodScriptClass.getSuperClasses(proxyTopASC?._c ?? getClassDecl()) ?? [];
-      var inheritatedSuperClasses:Array<String> = [ref.fullyQualifiedName].concat(PolymodScriptClass.getSuperClasses(ref._c)).filter((superCls:String) -> return superClasses.contains(superCls));
+      var inheritatedSuperClasses:Array<String> = [ref.fullyQualifiedName]
+        .concat(PolymodScriptClass.getSuperClasses(ref._c))
+        .filter((superCls:String) -> return superClasses.contains(superCls));
 
       var superClass:Dynamic = ref.superClass;
       while (superClass != null)
@@ -4098,7 +4159,9 @@ class Interp
     {
       // We're checking for fields from within a regular class.
       var superClasses:Array<String> = PolymodScriptClass.getSuperClasses(_proxy?.getMostTopASC()._c ?? getClassDecl()) ?? [];
-      var inheritatedSuperClasses:Array<String> = [Util.getTypeNameOf(o)].concat(Util.getSuperClasses(o) ?? []).filter((superCls:String) -> return superClasses.contains(superCls));
+      var inheritatedSuperClasses:Array<String> = [Util.getTypeNameOf(
+        o
+      )].concat(Util.getSuperClasses(o) ?? []).filter((superCls:String) -> return superClasses.contains(superCls));
 
       for (cls in inheritatedSuperClasses)
       {
@@ -4142,8 +4205,7 @@ class Interp
 
         // Check if the general class metadata is allowing for this field to be accessed.
         var clsAccessList = accessList.cls.access ?? [];
-        if (clsAccessList.exists(objClsName) && clsAccessList.get(objClsName) == null || clsAccessList.get(objClsName).contains(f))
-          return true;
+        if (clsAccessList.exists(objClsName) && clsAccessList.get(objClsName) == null || clsAccessList.get(objClsName).contains(f)) return true;
       }
 
       // Next, check for field metadata for `@:access`.
@@ -4160,8 +4222,7 @@ class Interp
         if (fieldsAccessList.exists(objClsName))
         {
           // Check if the general class metadata is allowing for this field to be accessed.
-          if (fieldsAccessList.get(objClsName) == null || fieldsAccessList.get(objClsName).contains(f))
-            return true;
+          if (fieldsAccessList.get(objClsName) == null || fieldsAccessList.get(objClsName).contains(f)) return true;
         }
       }
     }
@@ -4180,8 +4241,7 @@ class Interp
           var implementedInterfaces:Array<String> = PolymodScriptClass.classesExtendingInterfaces.get(clsName) ?? [];
           for (interfacePack in allowList.cls.interfacePackage)
           {
-            if (implementedInterfaces.contains(interfacePack))
-              return true;
+            if (implementedInterfaces.contains(interfacePack)) return true;
           }
         }
 
@@ -4195,8 +4255,7 @@ class Interp
         if (allowList.cls.access?.exists(clsName) ?? false)
         {
           var allowList = allowList.cls.access.get(clsName);
-          if (allowList == null || allowList.contains(this.currentFunction))
-            return true;
+          if (allowList == null || allowList.contains(this.currentFunction)) return true;
         }
       }
 
@@ -4211,8 +4270,7 @@ class Interp
           var implementedInterfaces:Array<String> = PolymodScriptClass.classesExtendingInterfaces.get(clsName) ?? [];
           for (interfacePack in fieldAccessControl.interfacePackage)
           {
-            if (implementedInterfaces.contains(interfacePack))
-              return true;
+            if (implementedInterfaces.contains(interfacePack)) return true;
           }
         }
 
@@ -4330,11 +4388,11 @@ class Interp
 
     if (f == "new" && (o is Class || o is PolymodStaticClassReference))
     {
-      return Reflect.makeVarArgs((args:Array<Dynamic>) -> {
-      if (o is Class)
-        return Type.createInstance(cast o, args);
-      else
-        return cast(o, PolymodStaticClassReference).instantiate(args);
+      return Reflect.makeVarArgs((args:Array<Dynamic>) ->
+      {
+        if (o is Class) return Type.createInstance(cast o, args);
+        else
+          return cast(o, PolymodStaticClassReference).instantiate(args);
       });
     }
 
@@ -4343,9 +4401,12 @@ class Interp
     {
       switch (f)
       {
-        case "NaN": return Math.NaN;
-        case "POSITIVE_INFINITY": return Math.POSITIVE_INFINITY;
-        case "NEGATIVE_INFINITY": return Math.NEGATIVE_INFINITY;
+        case "NaN":
+          return Math.NaN;
+        case "POSITIVE_INFINITY":
+          return Math.POSITIVE_INFINITY;
+        case "NEGATIVE_INFINITY":
+          return Math.NEGATIVE_INFINITY;
         default:
       }
     }
@@ -4652,7 +4713,7 @@ class Interp
   function inSuperChain(obj:Dynamic):Bool
   {
     if (obj == null) return false;
-    
+
     if (isHScriptedClass(obj)) obj = obj._asc;
 
     var objName:String = null;
@@ -4728,8 +4789,7 @@ class Interp
             if (path.length == 0) continue; // Disallow wildcards imports with no package.
             if ((importsToValidate.get(path.join('.'))?.wildcard) ?? false) continue; // Don't add duplicate wildcards.
 
-            var wildcardImport:ClassImport =
-            {
+            var wildcardImport:ClassImport = {
               name: null,
               pkg: null,
               fullPath: path.join('.'),
@@ -4764,8 +4824,7 @@ class Interp
               }
             }
 
-            var importedClass:ClassImport =
-            {
+            var importedClass:ClassImport = {
               name: clsName,
               pkg: path.slice(0, path.length - 1),
               fullPath: path.join("."),
@@ -4800,7 +4859,11 @@ class Interp
                     {
                       if (PolymodScriptClass.blacklistedStaticFields.get(ref)?.contains(fldName) ?? false)
                       {
-                        Polymod.error(SCRIPTED_CLASS_BLACKLISTED_MODULE, 'Static field $fldName from class $clsName is blacklisted and cannot be used in scripts.', SCRIPT_RUNTIME);
+                        Polymod.error(
+                          SCRIPTED_CLASS_BLACKLISTED_MODULE,
+                          'Static field $fldName from class $clsName is blacklisted and cannot be used in scripts.',
+                          SCRIPT_RUNTIME
+                        );
                         continue;
                       }
 
@@ -4820,7 +4883,11 @@ class Interp
                         importsToValidate.set(importedClass.name, importedClass);
                         continue;
                       }
-                      Polymod.error(SCRIPTED_CLASS_UNRESOLVED_IMPORT, 'Could not import static field "$fldName": field does not exist in class "$clsPath".', SCRIPT_RUNTIME);
+                      Polymod.error(
+                        SCRIPTED_CLASS_UNRESOLVED_IMPORT,
+                        'Could not import static field "$fldName": field does not exist in class "$clsPath".',
+                        SCRIPT_RUNTIME
+                      );
                       continue;
                     }
                   }
@@ -4912,8 +4979,16 @@ class Interp
 
           var instanceFields = [];
           var staticFields = [];
+          var abstractFields = [];
+
           for (f in c.fields)
           {
+            if (c.isAbstract && f.access.contains(AAbstract))
+            {
+              abstractFields.push(f);
+              continue;
+            }
+
             if (f.access.contains(AStatic))
             {
               staticFields.push(f);
@@ -4941,6 +5016,7 @@ class Interp
             isExtern: c.isExtern,
             isFinal: c.isFinal,
             staticFields: staticFields,
+            abstractFields: abstractFields,
           };
           registerScriptClassBlacklist(classDecl);
           registerScriptClass(classDecl);
@@ -4948,8 +5024,7 @@ class Interp
         case DInterface(i):
           if (isImportFile) continue;
 
-          var interfaceDecl:InterfaceDecl =
-          {
+          var interfaceDecl:InterfaceDecl = {
             imports: imports,
             importsToValidate: importsToValidate,
             name: i.name,
@@ -5018,7 +5093,10 @@ class Interp
           // These metadata will control class private field access without an error being thrown.
           var listToUse:SafeMap<ClassAccessControl> = meta.name == ':allow' ? allowMetadataControlList : accessMetadataControlList;
 
-          var accessData:ClassAccessControl = listToUse.get(clsName) ?? {cls: null, fields: null};
+          var accessData:ClassAccessControl = listToUse.get(clsName) ?? {
+            cls: null,
+            fields: null
+          };
           var accessControl:AccessControl = parseAccessMetadata(clsDecl, meta);
 
           if (accessData.cls != null)
@@ -5054,8 +5132,7 @@ class Interp
                 {
                   for (f in fields)
                   {
-                    if (!fieldsList.contains(f))
-                      fieldsList.push(f);
+                    if (!fieldsList.contains(f)) fieldsList.push(f);
                   }
                   accessData.cls.access.set(clsName, fieldsList);
                 }
@@ -5096,7 +5173,10 @@ class Interp
             }
             var listToUse:SafeMap<ClassAccessControl> = meta.name == ':allow' ? allowMetadataControlList : accessMetadataControlList;
 
-            var accessData:ClassAccessControl = listToUse.get(clsName) ?? {cls: null, fields: null};
+            var accessData:ClassAccessControl = listToUse.get(clsName) ?? {
+              cls: null,
+              fields: null
+            };
             var accessControl:AccessControl = parseAccessMetadata(clsDecl, meta);
 
             if (accessData.fields != null)
@@ -5104,7 +5184,11 @@ class Interp
               // Append any general packages.
               if (accessControl.pkg != null)
               {
-                var fieldAccessData = accessData.fields.get(field.name) ?? {access: null, pkg: null, interfacePackage: null};
+                var fieldAccessData = accessData.fields.get(field.name) ?? {
+                  access: null,
+                  pkg: null,
+                  interfacePackage: null
+                };
                 var fieldPkgControl = fieldAccessData.pkg ?? [];
 
                 for (pack in accessControl.pkg)
@@ -5118,7 +5202,11 @@ class Interp
               // Append the access control to this fields access control data.
               if (accessControl.access != null)
               {
-                var fieldAccessData = accessData.fields.get(field.name) ?? {access: null, pkg: null, interfacePackage: null};
+                var fieldAccessData = accessData.fields.get(field.name) ?? {
+                  access: null,
+                  pkg: null,
+                  interfacePackage: null
+                };
                 var fieldAccessControl = fieldAccessData.access ?? new Map<String, Array<String>>();
                 for (cls => fields in accessControl.access)
                 {
@@ -5127,8 +5215,7 @@ class Interp
                   {
                     for (f in fields)
                     {
-                      if (!fieldsList.contains(f))
-                        fieldsList.push(f);
+                      if (!fieldsList.contains(f)) fieldsList.push(f);
                     }
                     fieldAccessControl.set(cls, fieldsList);
                   }
@@ -5147,38 +5234,38 @@ class Interp
               accessData.fields.set(field.name, accessControl);
             }
             listToUse.set(clsName, accessData);
-        case ':deprecation':
-          var message:String = Printer.toString(meta.params[0]);
-          var fields:Map<String, String> = _deprecatedFields.get(clsName) ?? [];
+          case ':deprecation':
+            var message:String = Printer.toString(meta.params[0]);
+            var fields:Map<String, String> = _deprecatedFields.get(clsName) ?? [];
 
-          fields.set(field.name, message);
-          _deprecatedFields.set(clsName, fields);
+            fields.set(field.name, message);
+            _deprecatedFields.set(clsName, fields);
         }
       }
     }
   }
 
-  public function parseAccessMetadata(clsDecl:ClassDecl, meta:{name:String, params:Array<Expr>}):AccessControl
+  public function parseAccessMetadata(clsDecl:ClassDecl, meta:
+    {name:String, params:Array<Expr>}):AccessControl
   {
     var accessControl:AccessControl = {};
 
     function appendInterface(path:String):Void
     {
-      if (accessControl.interfacePackage != null)
-        accessControl.interfacePackage.push(path);
+      if (accessControl.interfacePackage != null) accessControl.interfacePackage.push(path);
       else
         accessControl.interfacePackage = [path];
     }
 
     function appendPackage(path:String):Void
     {
-      if (accessControl.pkg != null)
-        accessControl.pkg.push(path)
+      if (accessControl.pkg != null) accessControl.pkg.push(path)
       else
         accessControl.pkg = [path];
     }
 
-    function appendClass(path:String, ?fields:Null<Array<String>> = null):Void
+    function appendClass(path:String,
+      ?fields:Null<Array<String>> = null):Void
     {
       if (accessControl.access != null)
       {
@@ -5266,15 +5353,16 @@ class Interp
     for (path => inter in _scriptInterfaceDescriptors)
     {
       // Automatically import interfaces classes with the same package or a parent package.
-      var interfaceList:Array<String> = [for (key in PolymodScriptClass.interfaceImpls.keys()) key].concat([for (key in _scriptInterfaceDescriptors.keys()) key]);
+      var interfaceList:Array<String> = [for (key in PolymodScriptClass.interfaceImpls.keys()) key].concat(
+        [for (key in _scriptInterfaceDescriptors.keys()) key]
+      );
       for (fullInterfacePath in interfaceList)
       {
         var fullPathSplit:Array<String> = fullInterfacePath.split('.');
         var interfaceName:String = fullPathSplit[fullPathSplit.length - 1];
         var interfacePkg:Null<Array<String>> = fullPathSplit.length == 1 ? null : fullPathSplit.slice(0, -1);
 
-        var interfaceImport:ClassImport =
-        {
+        var interfaceImport:ClassImport = {
           name: interfaceName,
           pkg: interfacePkg,
           fullPath: fullInterfacePath,
@@ -5297,8 +5385,7 @@ class Interp
       for (cls in _scriptClassDescriptors)
       {
         var clsPath:String = Util.getFullyQualifiedName(cls);
-        var classImport:ClassImport =
-        {
+        var classImport:ClassImport = {
           name: cls.name,
           pkg: cls.pkg,
           fullPath: clsPath
@@ -5334,8 +5421,7 @@ class Interp
               if (!inter.imports.exists(name) || inter.imports.get(name)?.isDefault) inter.imports.set(name, clsImport);
             }
           }
-          else if (!inter.imports.exists(imp.name) || inter.imports.get(imp.name)?.isDefault)
-            inter.imports.set(imp.name, imp);
+          else if (!inter.imports.exists(imp.name) || inter.imports.get(imp.name)?.isDefault) inter.imports.set(imp.name, imp);
         }
       }
 
@@ -5351,8 +5437,12 @@ class Interp
           continue;
         }
 
-        if (PolymodScriptClass.interfaceImpls.exists(imp.fullPath) || _scriptInterfaceDescriptors.exists(imp.fullPath) || _scriptClassDescriptors.exists(imp.fullPath)
-        || _scriptEnumDescriptors.exists(imp.fullPath))
+        if (
+          PolymodScriptClass.interfaceImpls.exists(imp.fullPath)
+          || _scriptInterfaceDescriptors.exists(imp.fullPath)
+          || _scriptClassDescriptors.exists(imp.fullPath)
+          || _scriptEnumDescriptors.exists(imp.fullPath)
+        )
         {
           inter.imports.set(key, imp);
           continue;
@@ -5360,7 +5450,11 @@ class Interp
 
         if (_scriptTypedefs.exists(imp.fullPath)) continue;
 
-        Polymod.error(SCRIPTED_CLASS_UNRESOLVED_IMPORT, 'Could not import ${imp.fullPath}. Check to ensure the module exists and is spelled correctly.', SCRIPT_RUNTIME);
+        Polymod.error(
+          SCRIPTED_CLASS_UNRESOLVED_IMPORT,
+          'Could not import ${imp.fullPath}. Check to ensure the module exists and is spelled correctly.',
+          SCRIPT_RUNTIME
+        );
       }
     }
 
@@ -5378,37 +5472,32 @@ class Interp
         var baseInterfaceName:String = superClassPath;
 
         // Ignore templates.
-        if (superClassPath.indexOf('<') != -1)
-          superClassPath = superClassPath.split('<')[0];
+        if (superClassPath.indexOf('<') != -1) superClassPath = superClassPath.split('<')[0];
 
         switch (extend)
         {
           case CTPath(path, _):
             var fullPath = inter.imports.get(superClassPath)?.fullPath ?? superClassPath;
 
-          // Check to see if said interface exists.
-          if (!PolymodScriptClass.interfaceImpls.exists(fullPath) && !_scriptInterfaceDescriptors.exists(fullPath))
-          {
-            Polymod.error(
-            SCRIPTED_CLASS_UNRESOLVED_IMPORT,
-            'Cannot extend Interface "${superClassPath}" Check to ensure it exists and is spelled correctly.',
-            SCRIPT_RUNTIME
-            );
-            _scriptInterfaceDescriptors.remove(interfacePath);
-            registryStamp++;
-            break;
-          }
-          else if (PolymodFinalMacro.getAllInterfacesFinals().contains(fullPath) || _scriptInterfaceDescriptors.get(fullPath)?.isFinal)
-          {
-            Polymod.error(
-              SCRIPTED_CLASS_UNRESOLVED_IMPORT,
-              'Cannot extend final interface "${superClassPath}".',
-              SCRIPT_RUNTIME
-            );
-            _scriptInterfaceDescriptors.remove(interfacePath);
-            registryStamp++;
-            break;
-          }
+            // Check to see if said interface exists.
+            if (!PolymodScriptClass.interfaceImpls.exists(fullPath) && !_scriptInterfaceDescriptors.exists(fullPath))
+            {
+              Polymod.error(
+                SCRIPTED_CLASS_UNRESOLVED_IMPORT,
+                'Cannot extend Interface "${superClassPath}" Check to ensure it exists and is spelled correctly.',
+                SCRIPT_RUNTIME
+              );
+              _scriptInterfaceDescriptors.remove(interfacePath);
+              registryStamp++;
+              break;
+            }
+            else if (PolymodFinalMacro.getAllInterfacesFinals().contains(fullPath) || _scriptInterfaceDescriptors.get(fullPath)?.isFinal)
+            {
+              Polymod.error(SCRIPTED_CLASS_UNRESOLVED_IMPORT, 'Cannot extend final interface "${superClassPath}".', SCRIPT_RUNTIME);
+              _scriptInterfaceDescriptors.remove(interfacePath);
+              registryStamp++;
+              break;
+            }
           default:
         }
       }
@@ -5441,8 +5530,7 @@ class Interp
       {
         if (cls == imp) continue;
 
-        var classImport =
-        {
+        var classImport = {
           name: imp.name,
           pkg: imp.pkg,
           fullPath: Util.getFullyQualifiedName(imp)
@@ -5464,15 +5552,16 @@ class Interp
 
       // Now import interfaces.
       // Populate list of interfaces to validate.
-      var interfaceList:Array<String> = [for (key in PolymodScriptClass.interfaceImpls.keys()) key].concat([for (key in _scriptInterfaceDescriptors.keys()) key]);
+      var interfaceList:Array<String> = [for (key in PolymodScriptClass.interfaceImpls.keys()) key].concat(
+        [for (key in _scriptInterfaceDescriptors.keys()) key]
+      );
       for (fullInterfacePath in interfaceList)
       {
         var fullPathSplit:Array<String> = fullInterfacePath.split('.');
         var interfaceName:String = fullPathSplit[fullPathSplit.length - 1];
         var interfacePkg:Null<Array<String>> = fullPathSplit.length == 1 ? null : fullPathSplit.slice(0, -1);
 
-        var interfaceImport:ClassImport =
-        {
+        var interfaceImport:ClassImport = {
           name: interfaceName,
           pkg: interfacePkg,
           fullPath: fullInterfacePath,
@@ -5507,8 +5596,7 @@ class Interp
               if (!cls.imports.exists(name) || cls.imports.get(name)?.isDefault) cls.imports.set(name, clsImport);
             }
           }
-          else if (!cls.imports.exists(imp.name) || cls.imports.get(imp.name)?.isDefault)
-            tryImport(cls, imp);
+          else if (!cls.imports.exists(imp.name) || cls.imports.get(imp.name)?.isDefault) tryImport(cls, imp);
         }
       }
 
@@ -5534,8 +5622,12 @@ class Interp
           continue;
         }
 
-        if (PolymodScriptClass.interfaceImpls.exists(imp.fullPath) || _scriptInterfaceDescriptors.exists(imp.fullPath) ||
-          _scriptClassDescriptors.exists(imp.fullPath) || _scriptEnumDescriptors.exists(imp.fullPath))
+        if (
+          PolymodScriptClass.interfaceImpls.exists(imp.fullPath)
+          || _scriptInterfaceDescriptors.exists(imp.fullPath)
+          || _scriptClassDescriptors.exists(imp.fullPath)
+          || _scriptEnumDescriptors.exists(imp.fullPath)
+        )
         {
           tryImport(cls, imp);
           continue;
@@ -5621,7 +5713,11 @@ class Interp
           }
         }
 
-        Polymod.error(SCRIPTED_CLASS_UNRESOLVED_IMPORT, 'Could not import ${imp.fullPath}. Check to ensure the module exists and is spelled correctly.', SCRIPT_RUNTIME);
+        Polymod.error(
+          SCRIPTED_CLASS_UNRESOLVED_IMPORT,
+          'Could not import ${imp.fullPath}. Check to ensure the module exists and is spelled correctly.',
+          SCRIPT_RUNTIME
+        );
       }
 
       // Add the scripted usings.
@@ -5665,13 +5761,11 @@ class Interp
 
       #if POLYMOD_WHITE_LIST
       var clsExtendName = clsExtend != null ? Type.getClassName(clsExtend) : '';
-      if (#if POLYMOD_CPPIA !PolymodCppiaClassReference.hasCppiaClass(clsExtendName) && #end !PolymodScriptClass.importWhitelist.contains(clsExtendName) && clsExtendName != '')
+      if (
+        #if POLYMOD_CPPIA !PolymodCppiaClassReference.hasCppiaClass(clsExtendName)
+        && #end!PolymodScriptClass.importWhitelist.contains(clsExtendName) && clsExtendName != '')
       {
-        Polymod.error(
-          SCRIPTED_CLASS_BLACKLISTED_MODULE,
-          'Could not extend ${superClassPath}: class is blacklisted.',
-          SCRIPT_RUNTIME
-        );
+        Polymod.error(SCRIPTED_CLASS_BLACKLISTED_MODULE, 'Could not extend ${superClassPath}: class is blacklisted.', SCRIPT_RUNTIME);
         continue;
       }
       #end
@@ -5689,29 +5783,17 @@ class Interp
 
       if (PolymodScriptClass.importOverrides.exists(fullPath) && PolymodScriptClass.importOverrides.get(fullPath) == null)
       {
-        Polymod.error(
-          SCRIPTED_CLASS_BLACKLISTED_MODULE,
-          'Could not extend ${superClassPath}: class is blacklisted.',
-          SCRIPT_RUNTIME
-        );
+        Polymod.error(SCRIPTED_CLASS_BLACKLISTED_MODULE, 'Could not extend ${superClassPath}: class is blacklisted.', SCRIPT_RUNTIME);
         removeClass();
       }
       else if (PolymodScriptClass.blacklistedScriptClasses.contains(fullPath))
       {
-        Polymod.error(
-          SCRIPTED_CLASS_BLACKLISTED_MODULE,
-          'Could not extend ${superClassPath}: scripted class is blacklisted.',
-          SCRIPT_RUNTIME
-        );
+        Polymod.error(SCRIPTED_CLASS_BLACKLISTED_MODULE, 'Could not extend ${superClassPath}: scripted class is blacklisted.', SCRIPT_RUNTIME);
         removeClass();
       }
       else if (PolymodFinalMacro.getAllClassFinals().contains(fullPath) || _scriptClassDescriptors.get(fullPath)?.isFinal)
       {
-        Polymod.error(
-          SCRIPTED_CLASS_UNRESOLVED_IMPORT,
-          'Cannot extend final class "${superClassPath}".',
-          SCRIPT_RUNTIME
-        );
+        Polymod.error(SCRIPTED_CLASS_UNRESOLVED_IMPORT, 'Cannot extend final class "${superClassPath}".', SCRIPT_RUNTIME);
         removeClass();
       }
       else if (clsExtend == null && !_scriptClassDescriptors.exists(fullPath))
@@ -5742,16 +5824,19 @@ class Interp
     validateInterfaceImports();
   }
 
-  static function importWildcard(importList:Map<String, ClassImport>, wildcardImport:ClassImport):Map<String, ClassImport>
+  static function importWildcard(importList:Map<String, ClassImport>,
+    wildcardImport:ClassImport):Map<String, ClassImport>
   {
     var pack:String = wildcardImport.fullPath;
     var classesToImport:Array<String> = [];
 
-    if (PolymodScriptClass.baseClassesByPackage.exists(pack) && pack != 'polymod' && !pack.startsWith('polymod.'))
-      classesToImport = classesToImport.concat(PolymodScriptClass.baseClassesByPackage.get(pack));
+    if (
+      PolymodScriptClass.baseClassesByPackage.exists(pack)
+      && pack != 'polymod'
+      && !pack.startsWith('polymod.')
+    ) classesToImport = classesToImport.concat(PolymodScriptClass.baseClassesByPackage.get(pack));
 
-    if (PolymodScriptClass.scriptClassesByPackage.exists(pack))
-      classesToImport = classesToImport.concat(PolymodScriptClass.scriptClassesByPackage.get(pack));
+    if (PolymodScriptClass.scriptClassesByPackage.exists(pack)) classesToImport = classesToImport.concat(PolymodScriptClass.scriptClassesByPackage.get(pack));
 
     var validImports:Map<String, ClassImport> = [];
 
@@ -5772,7 +5857,11 @@ class Interp
         {
           if (PolymodScriptClass.blacklistedScriptClasses.contains(classImport.fullPath))
           {
-            Polymod.error(SCRIPTED_CLASS_BLACKLISTED_MODULE, 'Could not import static fields: Scripted class "${classImport.fullPath}" is blacklisted.', SCRIPT_RUNTIME);
+            Polymod.error(
+              SCRIPTED_CLASS_BLACKLISTED_MODULE,
+              'Could not import static fields: Scripted class "${classImport.fullPath}" is blacklisted.',
+              SCRIPT_RUNTIME
+            );
             return [];
           }
 
@@ -5780,19 +5869,20 @@ class Interp
           for (fld in cls.staticFields)
           {
             // Don't import this field if it has the `@:noImportGlobal` metadata.
-            if (fld.meta.findIndex((m) -> m.name == ':noImportGlobal') != -1)
-              continue;
+            if (fld.meta.findIndex((m) -> m.name == ':noImportGlobal') != -1) continue;
 
             // Check to make sure this isn't a blacklisted field.
             if (PolymodScriptClass.blacklistedScriptClassStaticFields.get(classImport.fullPath)?.contains(fld.name) ?? false)
             {
-              Polymod.warning(SCRIPTED_CLASS_REDUNDANT_IMPORT,
-                'Scripted enum field "${fld.name}" has already been imported.\nThis import from "${classImport.pkg.join('.')}" will now overwrite it!', SCRIPT_RUNTIME);
+              Polymod.warning(
+                SCRIPTED_CLASS_REDUNDANT_IMPORT,
+                'Scripted enum field "${fld.name}" has already been imported.\nThis import from "${classImport.pkg.join('.')}" will now overwrite it!',
+                SCRIPT_RUNTIME
+              );
               continue;
             }
 
-            var fieldImport:ClassImport =
-            {
+            var fieldImport:ClassImport = {
               name: fld.name,
               pkg: classImport.pkg,
               fullPath: '${classImport.fullPath}.${fld.name}',
@@ -5801,8 +5891,11 @@ class Interp
 
             if (importList.exists(fld.name))
             {
-              Polymod.warning(SCRIPTED_CLASS_REDUNDANT_IMPORT,
-                'Scripted enum field "${fld.name}" has already been imported.\nThis import from "${classImport.pkg.join('.')}" will now overwrite it!', SCRIPT_RUNTIME);
+              Polymod.warning(
+                SCRIPTED_CLASS_REDUNDANT_IMPORT,
+                'Scripted enum field "${fld.name}" has already been imported.\nThis import from "${classImport.pkg.join('.')}" will now overwrite it!',
+                SCRIPT_RUNTIME
+              );
             }
             validImports.set(fld.name, fieldImport);
           }
@@ -5812,8 +5905,7 @@ class Interp
           var enm:EnumDecl = _scriptEnumDescriptors.get(classImport.fullPath);
           for (fld in enm.fields)
           {
-            var fieldImport:ClassImport =
-            {
+            var fieldImport:ClassImport = {
               name: fld.name,
               pkg: classImport.pkg,
               fullPath: '${classImport.fullPath}.${fld.name}',
@@ -5822,8 +5914,11 @@ class Interp
 
             if (importList.exists(fld.name))
             {
-              Polymod.warning(SCRIPTED_CLASS_REDUNDANT_IMPORT,
-                'Scripted enum field "${fld.name}" has already been imported.\nThis import from "${classImport.pkg.join('.')}" will now overwrite it!', SCRIPT_RUNTIME);
+              Polymod.warning(
+                SCRIPTED_CLASS_REDUNDANT_IMPORT,
+                'Scripted enum field "${fld.name}" has already been imported.\nThis import from "${classImport.pkg.join('.')}" will now overwrite it!',
+                SCRIPT_RUNTIME
+              );
             }
             validImports.set(fld.name, fieldImport);
           }
@@ -5852,15 +5947,13 @@ class Interp
             if (fldName.indexOf('get_') == 0)
             {
               var propName:String = fldName.substr(4);
-              if (!fields.contains(propName))
-                fields.push(propName);
+              if (!fields.contains(propName)) fields.push(propName);
             }
           }
 
           for (fieldName in fields)
           {
-            var fieldImport:ClassImport =
-            {
+            var fieldImport:ClassImport = {
               name: fieldName,
               pkg: classImport.pkg,
               fullPath: '${classImport.fullPath}.${fieldName}',
@@ -5872,8 +5965,11 @@ class Interp
 
             if (importList.exists(fieldName))
             {
-              Polymod.warning(SCRIPTED_CLASS_REDUNDANT_IMPORT,
-                '${ref is Enum ? 'Enum' : 'Class'} field "${fieldName}" has already been imported.\nThis import from "${classImport.pkg.join('.')}" will now overwrite it!', SCRIPT_RUNTIME);
+              Polymod.warning(
+                SCRIPTED_CLASS_REDUNDANT_IMPORT,
+                '${ref is Enum ? 'Enum' : 'Class'} field "${fieldName}" has already been imported.\nThis import from "${classImport.pkg.join('.')}" will now overwrite it!',
+                SCRIPT_RUNTIME
+              );
             }
             validImports.set(fieldName, fieldImport);
           }
@@ -5904,8 +6000,7 @@ class Interp
           continue;
         }
 
-        var classImport:ClassImport =
-        {
+        var classImport:ClassImport = {
           name: name,
           pkg: pack.split('.'),
           fullPath: clsName,
@@ -5941,8 +6036,7 @@ class Interp
   public static function backwardsCompatibilityImport(path:String):Void
   {
     // Don't throw a warning if this is already a default import.
-    if (PolymodScriptClass.defaultImports.exists(path))
-      return;
+    if (PolymodScriptClass.defaultImports.exists(path)) return;
 
     // This import alias is a backwards compatibility import, notify the user that they should change the class to the provided one.
     var backwardsCompatInfo = PolymodScriptClass.backwardsCompatibilityImports.get(path);
@@ -5962,8 +6056,7 @@ class Interp
    */
   public function checkTypeForDeprecation(cls:Null<String>):Void
   {
-    if (cls == null || !_deprecatedTypes.exists(cls) || _cachedDeprecatedTypes.contains(cls))
-      return;
+    if (cls == null || !_deprecatedTypes.exists(cls) || _cachedDeprecatedTypes.contains(cls)) return;
 
     var message:String = _deprecatedTypes.get(cls);
 
@@ -5979,12 +6072,10 @@ class Interp
    */
   public function checkFieldForDeprecation(cls:Null<String>, f:String):Void
   {
-    if (cls == null || !_deprecatedFields.get(cls)?.exists(f) ?? false)
-      return;
+    if (cls == null || !_deprecatedFields.get(cls)?.exists(f) ?? false) return;
 
     // If we've already warned the user the field has been deprecated, don't warn them again.
-    if (_cachedDeprecatedFields.get(cls).contains(f))
-      return;
+    if (_cachedDeprecatedFields.get(cls).contains(f)) return;
 
     var message:String = _deprecatedFields.get(cls).get(f);
 
@@ -6046,22 +6137,24 @@ class Interp
 
   function buildBindArgs(args:Array<Dynamic>, bindArgs:Array<Dynamic>):Array<Dynamic>
   {
-    if ((args.findIndex((arg) -> arg == '_') == -1) || args.length == 0)
-      return args;
+    if ((args.findIndex((arg) -> arg == '_') == -1) || args.length == 0) return args;
 
     var funcArgs:Array<Dynamic> = args.copy();
     for (i in 0...funcArgs.length)
     {
       if (funcArgs[i] == '_')
       {
-        if (bindArgs.length > 0)
-          funcArgs[i] = bindArgs.shift();
+        if (bindArgs.length > 0) funcArgs[i] = bindArgs.shift();
       }
     }
     return funcArgs;
   }
 
-  function handleCatch(error:Dynamic, catches:Array<{name:String, t:Null<CType>, e:Expr}>, oldDeclared:Int, oldTry:Bool):Dynamic
+  function handleCatch(error:Dynamic,
+    catches:Array<
+      {name:String, t:Null<CType>, e:Expr}>,
+    oldDeclared:Int,
+    oldTry:Bool):Dynamic
   {
     var err = error;
     if (error is Expr.Error)
@@ -6089,10 +6182,12 @@ class Interp
       if (error is Expr.Error)
       {
         locals.set(n, {
-          r: switch (cast (err : EnumValue))
+          r: switch (cast(err : EnumValue))
           {
-            case EScriptThrow(errValue): errValue;
-            default: error;
+            case EScriptThrow(errValue):
+              errValue;
+            default:
+              error;
           }
         });
       }
@@ -6407,6 +6502,7 @@ typedef LocalVar =
   var ?isfinal:Bool;
   var ?isstatic:Bool;
 }
+
 private class ArrayIterator<T>
 {
   var a:Array<T>;
