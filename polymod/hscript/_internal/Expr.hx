@@ -194,6 +194,8 @@ enum Error
   EInvalidVariableAccessor(access:String);
   EInvalidStaticLocalInit(name:String, reason:String);
   EInvalidConstructorCall(clsName:String);
+  EUnexpectedKeyword(keyword:String, type:String);
+  EInvalidTypeName(type:String);
   // Fallback error type.
   ECustom(msg:String);
 }

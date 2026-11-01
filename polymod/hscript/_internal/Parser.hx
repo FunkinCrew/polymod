@@ -76,6 +76,56 @@ class Parser
   **/
   public static var preprocessorValues(get, default):Map<String, Dynamic>;
 
+  // Set of Haxe keywords that cannot be used as names
+  public static final keywords:Array<String> = [
+    "abstract",
+    "break",
+    "case",
+    "cast",
+    "catch",
+    "class",
+    "continue",
+    "default",
+    "do",
+    "else",
+    "enum",
+    "extends",
+    "extern",
+    "false",
+    "final",
+    "for",
+    "function",
+    "if",
+    "implements",
+    "import",
+    "in",
+    "inline",
+    "interface",
+    "macro",
+    "new",
+    "null",
+    "override",
+    "package",
+    "private",
+    "public",
+    "return",
+    "static",
+    "switch",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "typedef",
+    "untyped",
+    "using",
+    "var",
+    "while",
+    "dynamic",
+    "from",
+    "to",
+    "overload"
+  ];
+
   /**
     activate JSON compatibility
   **/
@@ -668,7 +718,8 @@ class Parser
       var arg:Argument = {name: null};
       if (maybe(TQuestion)) arg.opt = true;
       arg.name = getIdent();
-
+      checkName(arg.name, "function argument");
+      
       if (allowTypes && maybe(TDoubleDot)) arg.t = parseType();
       if (maybe(TOp("="))) arg.value = parseExpr();
 
@@ -731,6 +782,18 @@ class Parser
           error(ECustom('$type $name requires ${Printer.preprocessErrorToString(e)} to be used.'), currentPos, currentPos);
         }
       }
+    }
+  }
+
+  function checkName(name:String, type:String, isType:Bool = false):Void
+  {
+    if (keywords.contains(name) && !(name == "new" && type == "function"))
+    {
+      error(EUnexpectedKeyword(name, type), currentPos, currentPos);
+    }
+    else if (isType && !~/^_*[A-Z]/.match(name))
+    {
+      error(EInvalidTypeName(type), currentPos, currentPos);
     }
   }
 
@@ -827,6 +890,8 @@ class Parser
       case "var", "final":
         var isFinal = (id == "final");
         var ident = getIdent();
+        checkName(ident, id);
+
         if (inSwitchCase)
         {
           // Simply return the expression as the switch case handles `:` and expression parsing.
@@ -904,6 +969,7 @@ class Parser
             switch (expr(ev))
             {
               case EIdent(v):
+                checkName(v, "for loop variable");
                 return mk(EFor(v, eit, e), p1, pmax(e));
               default:
             }
@@ -924,6 +990,9 @@ class Parser
           case TId(id): name = id;
           default: push(tk);
         }
+
+        if (name != null) checkName(name, id);
+
         var inf = parseFunctionDecl();
         mk(EFunction(inf.args, inf.body, name, inf.ret), p1, pmax(inf.body));
       case "return":
@@ -984,6 +1053,8 @@ class Parser
         {
           ensure(TPOpen);
           var vname = getIdent();
+          checkName(vname, "catch");
+
           ensure(TDoubleDot);
           var t = null;
           t = parseType() ?? null;
@@ -1297,6 +1368,8 @@ class Parser
             unexpected(tk);
             break;
         }
+        checkName(name, "function argument");
+
         var arg:Argument = {name: name};
         args.push(arg);
         if (opt) arg.opt = true;
@@ -1643,22 +1716,13 @@ class Parser
       switch (ident)
       {
         case "private":
-          if (isPrivate)
-          {
-            error(EDuplicateAccessModifier("private"), currentPos, currentPos);
-          }
+          if (isPrivate) error(EDuplicateAccessModifier("private"), currentPos, currentPos);
           isPrivate = true;
         case "extern":
-          if (isExtern)
-          {
-            error(EDuplicateAccessModifier("extern"), currentPos, currentPos);
-          }
+          if (isExtern) error(EDuplicateAccessModifier("extern"), currentPos, currentPos);
           isExtern = true;
         case "final":
-          if (isFinal)
-          {
-            error(EDuplicateAccessModifier("final"), currentPos, currentPos);
-          }
+          if (isFinal) error(EDuplicateAccessModifier("final"), currentPos, currentPos);
           isFinal = true;
         default:
           break;
@@ -1729,6 +1793,8 @@ class Parser
             default:
               unexpected(t);
           }
+
+          checkName(name, "import alias");
         }
         ensure(TSemicolon);
         return DImport(path, star, name);
@@ -1755,6 +1821,8 @@ class Parser
         return DUsing(path);
       case "class":
         var name = getIdent();
+        checkName(name, ident, true);
+
         var params = parseParams();
         var extend = null;
         var implement = [];
@@ -1813,6 +1881,8 @@ class Parser
           });
       case "typedef":
         var name = getIdent();
+        checkName(name, ident, true);
+
         var params = parseParams();
         ensureToken(TOp("="));
 
@@ -1839,6 +1909,8 @@ class Parser
           });
       case "enum":
         var name = getIdent();
+        checkName(name, ident, true);
+
         var params = parseParams();
 
         var fields = [];
@@ -1865,6 +1937,8 @@ class Parser
           });
       case "interface":
         var name = getIdent();
+        checkName(name, ident, true);
+
         var params = parseParams();
         var extend = [];
 
@@ -1985,9 +2059,15 @@ class Parser
             if (!access.contains(APrivate) && !access.contains(APublic))
               access.push(APrivate);
 
-            var name = getIdent();
-            var inf = parseFunctionDecl();
-            maybe(TSemicolon);
+          var name = getIdent();
+
+          checkName(name, id);
+
+          if (access.contains(AStatic) && name == "new")
+            error(ECustom("Invalid modifier: static on constructor"), currentPos, currentPos);
+
+          var inf = parseFunctionDecl();
+          maybe(TSemicolon);
 
             checkRequireMeta(meta, name, 'Function');
 
@@ -2031,6 +2111,8 @@ class Parser
                 error(ECustom('"final var" is not supported, use "final" instead'), currentPos, currentPos);
               }
             }
+
+            checkName(name, id);
 
             var get = null, set = null;
             if (maybe(TPOpen))
@@ -2148,6 +2230,7 @@ class Parser
             if (!access.contains(APrivate) && !access.contains(APublic)) access.push(APublic);
 
             var name = getIdent();
+            checkName(name, id);
             ensure(TPOpen);
             var args = parseFunctionArgs();
             var ret = null;
@@ -2201,6 +2284,8 @@ class Parser
                 error(ECustom('"final var" is not supported, use "final" instead'), currentPos, currentPos);
               }
             }
+
+            checkName(name, id);
 
             var get = null, set = null;
             if (maybe(TPOpen))
@@ -2259,6 +2344,7 @@ class Parser
   function parseEnumField():EnumFieldDecl
   {
     var name = getIdent();
+    checkName(name, "enum field");
 
     var args = [];
     if (maybe(TPOpen))
@@ -2280,6 +2366,8 @@ class Parser
   {
     var opt = maybe(TQuestion);
     var name = getIdent();
+    checkName(name, "enum field argument");
+
     var type = null;
     var hasType = opt;
     if (opt)
