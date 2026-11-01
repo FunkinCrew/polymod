@@ -775,6 +775,8 @@ class Printer
       case EInvalidVariableAccessor(access): 'Invalid modifier: "$access" on variable';
       case EInvalidStaticLocalInit(name, reason): 'Cannot initialize static variable "${name}": $reason';
       case EInvalidConstructorCall(clsName): 'Invalid constructor call, use "new ${clsName}()" instead';
+      case EUnexpectedKeyword(keyword, type): 'Keyword ${keyword} cannot be used as ${type} name';
+      case EInvalidTypeName(type): '${type} name should start with an uppercase letter';
       case ECustom(msg): msg;
     };
     #if hscriptPos
