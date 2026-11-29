@@ -594,9 +594,7 @@ class PolymodScriptClassMacro
 
   static function addPackageClass(pack:String, cls:String):Void
   {
-    if (pack.indexOf('.') == -1) return; // Don't store classes without a package.
-    if (pack.startsWith('polymod.')) return; // Exclude polymod classes.
-    if (cls.endsWith('_Impl_')) return; // Exclude implementation classes.
+    if (pack == "") return; // Don't store classes without a package.
 
     var list:Array<String> = packageEntries.get(pack) ?? [];
     if (!list.contains(cls))

@@ -5699,7 +5699,7 @@ class Interp
     var pack:String = wildcardImport.fullPath;
     var classesToImport:Array<String> = [];
 
-    if (PolymodScriptClass.baseClassesByPackage.exists(pack))
+    if (PolymodScriptClass.baseClassesByPackage.exists(pack) && pack != 'polymod' && !pack.startsWith('polymod.'))
       classesToImport = classesToImport.concat(PolymodScriptClass.baseClassesByPackage.get(pack));
 
     if (PolymodScriptClass.scriptClassesByPackage.exists(pack))
@@ -5840,6 +5840,8 @@ class Interp
     {
       for (clsName in classesToImport)
       {
+        if (clsName.endsWith('_Impl_')) continue; // Exclude implementation classes.
+
         var name:String = clsName.substr(pack.length + 1);
         if (importList.exists(name))
         {
