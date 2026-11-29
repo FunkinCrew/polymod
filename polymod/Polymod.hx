@@ -1381,7 +1381,7 @@ class Polymod
     }
   }
   #end
-  
+
   /**
    * When a scripted class define an import, you can blacklist it from being imported.
    * @param importPath The full import path to blacklist, as a string.
@@ -1398,6 +1398,57 @@ class Polymod
 
       blacklistInstanceFields(cls, instanceFields);
       blacklistStaticFields(cls, staticFields);
+    }
+  }
+
+  /**
+   * Blacklist an entire package from being imported in scripts.
+   * @param pack The package path to blacklist, as a string (e.g. 'polymod').
+   * @param subPack Whether to also blacklist sub-packages (e.g. 'polymod.hscript').
+   * @param excludes Optional list of full class/type paths to skip blacklisting.
+   */
+  public static function blacklistPackage(pack:String, subPack:Bool = true, ?excludes:Array<String>):Void
+  {
+    if (pack.endsWith('.'))
+    {
+      pack = pack.substr(0, pack.length - 1);
+    }
+
+    var clsList:Array<String> = [];
+    var subPrefix:String = '$pack.';
+
+    for (pkg => list in PolymodScriptClass.baseClassesByPackage)
+    {
+      if (pkg == pack || (subPack && pkg.startsWith(subPrefix)))
+      {
+        for (clsName in list)
+        {
+          clsList.push(clsName);
+        }
+      }
+    }
+
+    for (importPath in clsList)
+    {
+      // Skip explicit import overrides and any specified exclusions.
+      if (PolymodScriptClass.importOverrides.exists(importPath)) continue;
+      if (excludes != null && excludes.contains(importPath)) continue;
+
+      var cls = Type.resolveClass(importPath);
+
+      // Blacklist classes and abstract.
+      if (cls != null || PolymodScriptClass.abstractClassImpls.exists(importPath))
+      {
+        addImportAlias(importPath, null);
+
+        if (cls == null) continue;
+
+        var instanceFields:Array<String> = Type.getInstanceFields(cls);
+        var staticFields:Array<String> = Type.getClassFields(cls);
+
+        blacklistInstanceFields(cls, instanceFields);
+        blacklistStaticFields(cls, staticFields);
+      }
     }
   }
 
