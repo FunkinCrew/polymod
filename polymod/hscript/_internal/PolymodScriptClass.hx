@@ -354,25 +354,70 @@ class PolymodScriptClass
    * Define a list of `typeName -> Class` which provides a reference to each typedef,
    * since typedefs can't be normally resolved at runtime.
    */
+  @:deprecated('Use classTypedefs or enumTypedefs instead.')
   public static var typedefs(get, never):Map<String, Class<Dynamic>>;
 
-  static var _typedefs:Map<String, Class<Dynamic>> = null;
-
-  static function get_typedefs():Map<String, Class<Dynamic>>
+  static inline function get_typedefs():Map<String, Class<Dynamic>>
   {
-    if (_typedefs == null)
-    {
-      _typedefs = new Map<String, Class<Dynamic>>();
+    return classTypedefs;
+  }
 
-      var baseTypedefs:Map<String, Class<Dynamic>> = PolymodScriptClassMacro.listTypedefs();
+  /**
+   * Define a list of `typeName -> Class` which provides a reference to each typedef,
+   * since typedefs can't be normally resolved at runtime.
+   */
+  public static var classTypedefs(get, never):Map<String, Class<Dynamic>>;
+
+  static var _classTypedefs:Null<Map<String, Class<Dynamic>>> = null;
+
+  static function get_classTypedefs():Map<String, Class<Dynamic>>
+  {
+    if (_classTypedefs == null)
+    {
+      _classTypedefs = new Map<String, Class<Dynamic>>();
+
+      var baseTypedefs:Map<String, Class<Dynamic>> = PolymodScriptClassMacro.listClassTypedefs();
 
       for (key => value in baseTypedefs)
       {
-        _typedefs.set(key, value);
+        if (value != null)
+        {
+          var clsName:String = Type.getClassName(value);
+          if (importOverrides.exists(clsName))
+          {
+            value = importOverrides.get(clsName) ?? continue;
+          }
+          _classTypedefs.set(key, value);
+        }
       }
     }
 
-    return _typedefs;
+    return _classTypedefs;
+  }
+
+  /**
+   * Define a list of `typeName -> Enum` which provides a reference to each typedef,
+   * since typedefs can't be normally resolved at runtime.
+   */
+  public static var enumTypedefs(get, never):Map<String, Enum<Dynamic>>;
+
+  static var _enumTypedefs:Null<Map<String, Enum<Dynamic>>> = null;
+
+  static function get_enumTypedefs():Map<String, Enum<Dynamic>>
+  {
+    if (_enumTypedefs == null)
+    {
+      _enumTypedefs = new Map<String, Enum<Dynamic>>();
+
+      var baseTypedefs:Map<String, Enum<Dynamic>> = PolymodScriptClassMacro.listEnumTypedefs();
+
+      for (key => value in baseTypedefs)
+      {
+        _enumTypedefs.set(key, value);
+      }
+    }
+
+    return _enumTypedefs;
   }
 
   static var _baseClassesByPackage:Map<String, Array<String>>;
@@ -704,8 +749,8 @@ class PolymodScriptClass
       }
       else
       {
-        // Try to resolve superCls class throught the path
-        var resolvedClass = importOverrides.get(fullSuperClsName) ?? typedefs.get(fullSuperClsName) ?? Type.resolveClass(fullSuperClsName);
+        // Try to resolve superCls class through the path
+        var resolvedClass = importOverrides.get(fullSuperClsName) ?? classTypedefs.get(fullSuperClsName) ?? Type.resolveClass(fullSuperClsName);
 
         var resolvedClassName = resolvedClass != null ? Type.getClassName(resolvedClass) : '';
         
@@ -939,8 +984,8 @@ class PolymodScriptClass
         }
         else
         {
-          // Try to resolve the target class throught the path
-          targetClass = importOverrides.get(clsPath) ?? typedefs.get(clsPath) ?? Type.resolveClass(clsPath);
+          // Try to resolve the target class through the path
+          targetClass = importOverrides.get(clsPath) ?? classTypedefs.get(clsPath) ?? Type.resolveClass(clsPath);
           var targetClassName = targetClass != null ? Type.getClassName(targetClass) : '';
           if (targetClass == null || interfaceImpls.exists(clsPath))
           {

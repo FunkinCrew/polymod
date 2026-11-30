@@ -43,9 +43,9 @@ class PolymodScriptClassMacro
 
   /**
    * @return An expression containing a map of each typedef name to
-   *  the underlying class type.
+   * the underlying class type.
    */
-  public static macro function listTypedefs():ExprOf<Map<String, Class<Dynamic>>>
+  public static macro function listClassTypedefs():ExprOf<Map<String, Class<Dynamic>>>
   {
     if (!onGenerateCallbackRegistered)
     {
@@ -53,7 +53,22 @@ class PolymodScriptClassMacro
       haxe.macro.Context.onGenerate(onGenerate);
     }
 
-    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchTypedefs();
+    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchClassTypedefs();
+  }
+
+  /**
+   * @return An expression containing a map of each typedef name to
+   * the underlying enum type.
+   */
+  public static macro function listEnumTypedefs():ExprOf<Map<String, Enum<Dynamic>>>
+  {
+    if (!onGenerateCallbackRegistered)
+    {
+      onGenerateCallbackRegistered = true;
+      haxe.macro.Context.onGenerate(onGenerate);
+    }
+
+    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchEnumTypedefs();
   }
 
   /**
@@ -109,7 +124,10 @@ class PolymodScriptClassMacro
 
     // Reset these, since onGenerate persists across multiple builds.
     var abstractImplEntries:Array<Array<String>> = [];
-    var typedefEntries:Array<Array<String>> = [];
+    var typedefEntries:{classes:Array<Array<String>>, enums:Array<Array<String>>} = {
+        classes: [],
+        enums: []
+      };
     var interfaces:Map<String, Array<Dynamic>> = [];
     var classesExtendingInterfaces:Map<String, Array<String>> = [];
     var interfaceCount:Int = 0;
@@ -255,7 +273,7 @@ class PolymodScriptClassMacro
 
               var entryData = [typedefPath, targetPath];
 
-              typedefEntries.push(entryData);
+              typedefEntries.classes.push(entryData);
               addPackageClass(t.get().pack.join('.'), targetPath);
             case TEnum(t, _params):
               var targetEnum:EnumType = t.get();
@@ -263,7 +281,7 @@ class PolymodScriptClassMacro
 
               var entryData = [typedefPath, targetEnumPath];
 
-              typedefEntries.push(entryData);
+              typedefEntries.enums.push(entryData);
               addPackageClass(targetEnum.pack.join('.'), targetEnumPath);
             case TInst(t, _params):
               var targetClass:ClassType = t.get();
@@ -271,7 +289,7 @@ class PolymodScriptClassMacro
 
               var entryData = [typedefPath, targetClassPath];
 
-              typedefEntries.push(entryData);
+              typedefEntries.classes.push(entryData);
               addPackageClass(targetClass.pack.join('.'), targetClassPath);
             default:
               // Unknown typedef target type?
@@ -334,7 +352,7 @@ class PolymodScriptClassMacro
 
     Context.info('PolymodScriptClassMacro: '
       + 'Registered ${abstractImplEntries.length} abstract impls, '
-      + '${typedefEntries.length} typedefs, '
+      + '${typedefEntries.classes.length + typedefEntries.enums.length} typedefs, '
       + '${interfaceCount} interfaces '
       + 'in ${duration} sec.',
       Context.currentPos());
@@ -685,20 +703,20 @@ class PolymodScriptClassMacro
     }
   }
 
-  public static function fetchTypedefs():Map<String, Class<Dynamic>>
+  public static function fetchClassTypedefs():Map<String, Class<Dynamic>>
   {
     var metaData = fetchMetadata();
 
-    if (metaData.typedefs != null)
+    if (metaData.typedefs?.classes != null)
     {
       var result:Map<String, Class<Dynamic>> = [];
 
-      var typedefs:Array<Array<String>> = cast metaData.typedefs;
+      var typedefs:Array<Array<String>> = cast metaData.typedefs.classes;
       for (element in typedefs)
       {
         if (element.length != 2)
         {
-          throw 'Malformed element in typedefs: ' + element;
+          throw 'Malformed element in class typedefs: ' + element;
         }
 
         var fieldPath:String = element[0];
@@ -712,7 +730,38 @@ class PolymodScriptClassMacro
     }
     else
     {
-      throw 'No typedefs found in PolymodScriptClassMacro!';
+      throw 'No typedefs of classes found in PolymodScriptClassMacro!';
+    }
+  }
+
+  public static function fetchEnumTypedefs():Map<String, Enum<Dynamic>>
+  {
+    var metaData = fetchMetadata();
+
+    if (metaData.typedefs?.enums != null)
+    {
+      var result:Map<String, Enum<Dynamic>> = [];
+
+      var typedefs:Array<Array<String>> = cast metaData.typedefs.enums;
+      for (element in typedefs)
+      {
+        if (element.length != 2)
+        {
+          throw 'Malformed element in enum typedefs: ' + element;
+        }
+
+        var fieldPath:String = element[0];
+        var reflectEnumPath:String = element[1];
+        var reflectEnum:Enum<Dynamic> = cast Type.resolveEnum(reflectEnumPath);
+
+        result.set(fieldPath, reflectEnum);
+      }
+
+      return result;
+    }
+    else
+    {
+      throw 'No typedefs of enums found in PolymodScriptClassMacro!';
     }
   }
 
