@@ -2543,11 +2543,18 @@ class Interp
 
       case EForGen(it, e):
         return expr_EForGen(it, e);
+      case EEReg(r, opt):
+        return expr_EEReg(r, opt);
 
     }
     return null;
   }
 
+  @:noInline function expr_EEReg(r:String, opt:String):EReg
+  {
+    return new EReg(r, opt);
+  }
+  
   @:noInline function expr_EForGen(it:Expr, e:Expr):Null<Dynamic>
   {
     Tools.getKeyIterator(it, (vk, vv, it) ->

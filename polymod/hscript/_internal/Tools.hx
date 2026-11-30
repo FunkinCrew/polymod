@@ -30,7 +30,7 @@ class Tools
   {
     switch (expr(e))
     {
-      case EConst(_), EIdent(_):
+      case EConst(_), EIdent(_), EEReg(_):
       case EVar(_, _, e) | EFinal(_, _, e):
         if (e != null) f(e);
       case EParent(e):
@@ -275,6 +275,14 @@ class Tools
           default:
             return false;
         }
+      case EEReg(r1, opt1):
+        switch (e2)
+        {
+          case EEReg(r2, opt2):
+            return r1 == r2 && opt1 == opt2;
+          default:
+            return false;
+        }
       default:
         return false;
     }
@@ -284,7 +292,7 @@ class Tools
   {
     var edef = switch (expr(e))
     {
-      case EConst(_), EIdent(_), EBreak, EContinue: expr(e);
+      case EConst(_), EIdent(_), EBreak, EContinue, EEReg(_): expr(e);
       case ECast(e, t): ECast(f(e), t);
       case EVar(n, t, e): EVar(n, t, if (e != null) f(e) else null);
       case EFinal(n, t, e): EFinal(n, t, if (e != null) f(e) else null);
