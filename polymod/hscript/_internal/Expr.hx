@@ -77,6 +77,7 @@ enum Expr
   EMeta(name:String, args:Array<Expr>, e:Expr);
   ECheckType(e:Expr, t:CType);
   EForGen(it:Expr, e:Expr);
+  EEReg(r:String, opt:String);
 }
 
 typedef Argument =

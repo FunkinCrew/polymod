@@ -484,6 +484,8 @@ class Printer
         add(" : ");
         addType(t);
         add(")");
+      case EEReg(r, opt):
+        add("~/" + r + "/" + opt);
     }
   }
 

@@ -47,6 +47,7 @@ enum Token
   TDoubleDot;
   TMeta(s:String);
   TPrepro(s:String);
+  TRegex(r:String, opt:String);
 }
 
 // NOTE: Refers to string interpolation
@@ -653,6 +654,8 @@ class Parser
       case TMeta(id) if (allowMetadata):
         var args = parseMetaArgs();
         return mk(EMeta(id, args, parseExpr()), p1);
+      case TRegex(r, opt):
+        return parseExprNext(mk(EEReg(r, opt), p1, tokenMax));
       default:
         return unexpected(tk);
     }
@@ -2401,6 +2404,68 @@ class Parser
     return CString(b.toString(), interps);
   }
 
+  function readRegex():Token
+  {
+    var buf = new StringBuf();
+    var esc = false;
+    var oldLine = line;
+    #if hscriptPos
+    var p1 = tokenMin;
+    #end
+
+    while (true)
+    {
+      var c = readChar();
+      if (StringTools.isEof(c) || c == 0)
+      {
+        line = oldLine;
+        error(EUnterminatedString, p1, p1);
+        break;
+      }
+
+      if (esc)
+      {
+        esc = false;
+        if (c == '/'.code)
+        {
+          buf.addChar('/'.code);
+        }
+        else
+        {
+          buf.addChar('\\'.code);
+          buf.addChar(c);
+        }
+      }
+      else if (c == '\\'.code)
+      {
+        esc = true;
+      }
+      else if (c == '/'.code)
+      {
+        break;
+      }
+      else
+      {
+        if (c == '\n'.code) line++;
+        buf.addChar(c);
+      }
+    }
+
+    var flagsBuf = new StringBuf();
+    while (true)
+    {
+      var f = readChar();
+      if (StringTools.isEof(f) || f == 0 || !idents[f])
+      {
+        this.char = f;
+        break;
+      }
+      flagsBuf.addChar(f);
+    }
+
+    return TRegex(buf.toString(), flagsBuf.toString());
+  }
+
   function interpolate(str:String):Expr
   {
     var b:StringBuf = new StringBuf();
@@ -2813,6 +2878,14 @@ class Parser
             }
           }
           invalidChar(char);
+        case '~'.code:
+          var next = readChar();
+          if (next == '/'.code)
+          {
+            return readRegex();
+          }
+          this.char = next;
+          return TOp("~");
         default:
           if (ops[char])
           {
@@ -3074,6 +3147,7 @@ class Parser
       case TDoubleDot: ":";
       case TMeta(id): "@" + id;
       case TPrepro(id): "#" + id;
+      case TRegex(r, opt): "~/" + r + "/" + opt;
     }
   }
 
