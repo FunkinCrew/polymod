@@ -121,8 +121,7 @@ And you want to change the difficulty to `super_hard` and give Bar a Minigun, ma
 ]
 ```
 
-You can inject as many values as you like into as many paths as you like.
-
+You can include as many patch operations as needed.
 ## Merging for Plaintext
 
 Merging for plaintext is not supported. Please use _append, or adapt your file to some other structure such as JSON or XML.
