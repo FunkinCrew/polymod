@@ -1565,10 +1565,22 @@ class PolymodScriptClass
       return func;
     }
 
-    var func = Reflect.field(_super, name);
-    if (func == null || !Reflect.isFunction(func)) return null;
-    _cachedSuperFunctionDecls.set(name, func);
-    return func;
+    if (_super != null)
+    {
+      var cls = Type.getClass(_super);
+      var instanceFields = cls != null ? Type.getInstanceFields(cls) : [];
+      if (instanceFields.contains(name))
+      {
+        var func = Reflect.field(_super, name);
+        if (func != null && Reflect.isFunction(func))
+        {
+          _cachedSuperFunctionDecls.set(name, func);
+          return func;
+        }
+      }
+    }
+
+    return null;
   }
 
   /**
