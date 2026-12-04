@@ -121,8 +121,6 @@ class Parser
     "var",
     "while",
     "dynamic",
-    "from",
-    "to",
     "overload"
   ];
 
