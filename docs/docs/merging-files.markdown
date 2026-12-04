@@ -104,25 +104,24 @@ JSON acts somewhat similarly to XML. Say you have a data file like this:
 }
 ```
 
-And you want to change the difficulty to `super_hard`, same idea as the XML. We also want to bump up Bar's meager Desert Eagle into a fearsome Minigun. Instead of specifying the whole structure and putting a merge tag underneath it, you create a single top-level array called `merge`, specify the full path to inject into, along with the payload to inject, like so:
+And you want to change the difficulty to `super_hard` and give Bar a Minigun, make the mod file an array of JSON Patch operations. Each operation specifies what to do (`op`), where to do it (`path`), and the new data (`value`):
 
 ```json
-{
-    "merge": [
-    	{
-	    "target": "data.difficulty",
-	    "payload": "super_hard"
-	},
-	{
-	    "target": "data.nested.enemies[1].weapon",
-	    "payload": "minigun"
-	}
-    ]
-}
+[
+  {
+    "op": "replace",
+    "path": "/data/difficulty",
+    "value": "super_hard"
+  },
+  {
+    "op": "replace",
+    "path": "/data/nested/enemies/1/weapon",
+    "value": "minigun"
+  }
+]
 ```
 
-You can inject as many values as you like into as many paths as you like.
-
+You can include as many patch operations as needed.
 ## Merging for Plaintext
 
 Merging for plaintext is not supported. Please use _append, or adapt your file to some other structure such as JSON or XML.
