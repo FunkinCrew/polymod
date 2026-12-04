@@ -701,7 +701,7 @@ class PolymodScriptClass
 
   static function getSuperClasses(classDecl:ClassDecl):Array<String>
   {
-    if (classDecl.extend == null)
+    if (classDecl == null || classDecl.extend == null)
     {
       // No superclasses.
       return [];
