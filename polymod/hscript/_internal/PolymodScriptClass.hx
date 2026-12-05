@@ -532,6 +532,62 @@ class PolymodScriptClass
   }
 
   /**
+   * Defines the list of static extension fields.
+   * Used for when we need to infer them by type.
+   * @return Map<String, Map<String, StaticExtensionField>>
+   */
+  public static var staticExtensionFields(get, never):Map<String, Map<String, StaticExtensionField>>;
+
+  static var _staticExtensionFields:Map<String, Map<String, StaticExtensionField>>;
+
+  static function get_staticExtensionFields():Map<String, Map<String, StaticExtensionField>>
+  {
+    if (_staticExtensionFields == null)
+    {
+      _staticExtensionFields = [];
+
+      for (clsName => usingFields in PolymodScriptClassMacro.listStaticExtensionClasses())
+      {
+        var cls:Null<Class<Dynamic>> = null;
+        if (importOverrides.exists(clsName))
+          cls = importOverrides.get(clsName);
+        else
+          cls = Type.resolveClass(clsName);
+        if (cls == null) continue;
+
+        var entries:Map<String, StaticExtensionField> = [];
+        var noUsingFields:Array<String> = PolymodFinalMacro.getNoUsingFields(clsName);
+        for (entry in usingFields)
+        {
+          if (blacklistedStaticFields.get(cls)?.contains(entry.name) || noUsingFields.contains(entry.name)) continue;
+
+          var clsField:Dynamic = Reflect.getProperty(cls, entry.name);
+          if (clsField == null || !Reflect.isFunction(clsField)) continue;
+
+          var firstArgType:Any = null;
+          if (entry.signatureTypeName != null)
+          {
+            firstArgType ??= Type.resolveClass(entry.signatureTypeName);
+            firstArgType ??= Type.resolveEnum(entry.signatureTypeName);
+          }
+
+          entries.set(entry.name, {
+            sourceClassName: clsName,
+            signatureType: firstArgType,
+            invoker: (params:Array<Dynamic>) ->
+            {
+              return Reflect.callMethod(cls, clsField, params);
+            }
+          });
+          _staticExtensionFields.set(clsName, entries);
+        }
+      }
+    }
+
+    return _staticExtensionFields;
+  }
+
+  /**
    * Register a scripted class by retrieving the script from the given path.
    *
    * @return `true` if the script was registered successfully, otherwise `false`.
@@ -753,7 +809,7 @@ class PolymodScriptClass
         var resolvedClass = importOverrides.get(fullSuperClsName) ?? classTypedefs.get(fullSuperClsName) ?? Type.resolveClass(fullSuperClsName);
 
         var resolvedClassName = resolvedClass != null ? Type.getClassName(resolvedClass) : '';
-        
+
         if (#if POLYMOD_WHITE_LIST (#if POLYMOD_CPPIA PolymodCppiaClassReference.hasCppiaClass(resolvedClassName) || #end
           !importWhitelist.contains(resolvedClassName)) || #end (importOverrides.exists(resolvedClassName) && importOverrides.get(resolvedClassName) == null))
         {
@@ -1670,7 +1726,7 @@ class PolymodScriptClass
   private var _cachedFunctionDecls:Map<String, FunctionDecl> = [];
   private var _cachedFunctionCalls:Map<String, Dynamic> = [];
   private var _cachedVarDecls:Map<String, VarDecl> = [];
-  private var _cachedUsingFunctions:Map<String, Array<Dynamic>->Dynamic> = [];
+  private var _cachedUsingFunctions:Map<String, StaticExtensionDispatcher> = [];
 
   private function buildCaches()
   {
@@ -1732,27 +1788,25 @@ class PolymodScriptClass
    * @param clsDecl The class to populate the list from.
    * @param usingCache The cache to add to.
    */
-  public static function buildExtensionFunctionCache(clsDecl:ClassDecl, usingCache):Void
+  public static function buildExtensionFunctionCache(clsDecl:ClassDecl,
+    usingCache:Map<String, StaticExtensionDispatcher>):Void
   {
     var fullClassName:String = Util.getFullClassName(clsDecl);
     if (Interp._classDeclUsingCache.exists(fullClassName))
     {
-      for (field => func in Interp._classDeclUsingCache.get(fullClassName))
+      for (field => dispatcher in Interp._classDeclUsingCache.get(fullClassName))
       {
-        usingCache.set(field, func);
+        usingCache.set(field, dispatcher);
       }
       return;
     }
 
-    var usingCacheList = new Map<String, Array<Dynamic>->Dynamic>();
+    var usingCacheList:Map<String, StaticExtensionDispatcher> = [];
 
     // Append using cache for any `using` keywords.
     for (u in clsDecl.usings)
     {
-      for (field => func in buildUsingListCache(u.fullPath) ?? [])
-      {
-        usingCacheList.set(field, func);
-      }
+      appendUsingCandidates(usingCacheList, buildUsingListCache(u.fullPath));
     }
 
     // Append using cache for any metadata.
@@ -1763,51 +1817,147 @@ class PolymodScriptClass
         var clsMetaName:String = Printer.toString(m.params[0]);
         var cls:String = clsDecl.imports.get(clsMetaName)?.fullPath ?? clsMetaName;
 
-        for (field => func in buildUsingListCache(cls) ?? [])
-        {
-          usingCacheList.set(field, func);
-
-        }
+        appendUsingCandidates(usingCacheList, buildUsingListCache(cls));
       }
     }
 
-    for (field => func in usingCacheList)
+    for (field => dispatcher in usingCacheList)
     {
-      usingCache.set(field, func);
+      usingCache.set(field, dispatcher);
     }
     Interp._classDeclUsingCache.set(fullClassName, usingCacheList);
   }
 
   /**
-   * Populates a string map with functions from a 'using' class.
-   * @param cls The path to the class
-   * @return A list of using functions available.
+   * Appends using candidates to the target map of dispatchers.
+   * @param target The map to append candidates to.
+   * @param source The map containing the candidates to append.
    */
-  public static function buildUsingListCache(clsName:String):Map<String, Array<Dynamic>->Dynamic>
+  public static function appendUsingCandidates(target:Map<String, StaticExtensionDispatcher>,
+    source:Map<String, StaticExtensionField>):Void
+  {
+    if (source == null) return;
+
+    for (field => extension in source)
+    {
+      var dispatcher:StaticExtensionDispatcher = target.get(field);
+      if (dispatcher == null)
+      {
+        dispatcher = {
+          extensions: [],
+          resolutionByTypeName: [],
+        };
+        target.set(field, dispatcher);
+      }
+      dispatcher.extensions.push(extension);
+    }
+  }
+
+  /**
+   * Resolves a using function based on its field name and a receiver,
+   * disabiguating multiple functions with the same name if possible.
+   * @param usingCache The cache containing using functions.
+   * @param field The field name of the using function.
+   * @param receiver The receiver for the using function.
+   * @return The resolved using function or `null` if not found.
+   */
+  public static function resolveUsingFunction(usingCache:Map<String, StaticExtensionDispatcher>,
+    field:String,
+    receiver:Dynamic):Null<Array<Dynamic>->Dynamic>
+  {
+    var dispatcher:StaticExtensionDispatcher = usingCache.get(field);
+    if (dispatcher == null) return null;
+
+    var receiverTypeKey:String = Util.getTypeNameOf(receiver);
+    var invoker:Null<Array<Dynamic>->Dynamic> = dispatcher.resolutionByTypeName.get(receiverTypeKey);
+    if (invoker != null) return invoker;
+
+    // Candidates with unresolved types should be verified last.
+    dispatcher.extensions.sort((a, b) -> {
+      if (a.signatureType == null) return 1;
+      if (b.signatureType == null) return -1;
+      return 0;
+    });
+
+    var selected:Null<StaticExtensionField> = null;
+    for (extension in dispatcher.extensions)
+    {
+      if (extension.signatureType == null)
+      {
+        selected = extension;
+
+        if (dispatcher.extensions.length > 1)
+        {
+          Polymod.warning(
+            SCRIPT_RUNTIME_EXCEPTION,
+            'Unable to infer the correct function for static extension "${field}". Using the one from ${selected.sourceClassName}.',
+            SCRIPT_RUNTIME
+          );
+        }
+        break;
+      }
+
+      if (Std.isOfType(receiver, extension.signatureType))
+      {
+        selected = extension;
+        break;
+      }
+    }
+    invoker = selected?.invoker;
+    if (selected != null && invoker == null)
+    {
+      Polymod.error(
+        SCRIPT_RUNTIME_EXCEPTION,
+        'Field for static extension "${selected.sourceClassName}.$field" found, but it is missing its invoker.',
+        SCRIPT_RUNTIME
+      );
+      invoker = (_) -> { return null; };
+    }
+    dispatcher.resolutionByTypeName.set(receiverTypeKey, invoker);
+
+    return invoker;
+  }
+
+  /**
+   * Maps static functions from a 'using' class to a wrapper.
+   * @param clsName The path to the class
+   * @return The using functions available from that class.
+   */
+  public static function buildUsingListCache(clsName:String):Map<String, StaticExtensionField>
   {
     var createUsingFromNative = (cls:Class<Dynamic>) ->
     {
       if (cls == null)
         return null;
 
-      var fields = Type.getClassFields(cls);
+      var fields:Array<String> = Type.getClassFields(cls);
       if (fields.length == 0) return null;
 
-      var usingMap:Map<String, Array<Dynamic>->Dynamic> = [];
+      var usingMap:Map<String, StaticExtensionField> = [];
 
       var noUsingFields:Array<String> = PolymodFinalMacro.getNoUsingFieldsOf(clsName);
       for (clsField in fields)
       {
         if (blacklistedStaticFields.exists(cls) && blacklistedStaticFields.get(cls).contains(clsField) || noUsingFields.contains(clsField)) continue;
 
+        var candidateData = staticExtensionFields.get(clsName)?.get(clsField);
+        if (candidateData != null)
+        {
+          usingMap.set(clsField, candidateData);
+          continue;
+        }
+
         var field:Dynamic = Reflect.getProperty(cls, clsField);
         if (!Reflect.isFunction(field)) continue;
 
-        var func:Dynamic = function(params:Array<Dynamic>)
-        {
-          return Reflect.callMethod(cls, field, params);
-        }
-        usingMap.set(clsField, func);
+        usingMap.set(clsField, {
+          sourceClassName: clsName,
+          signatureType: null,
+          invoker: (params:Array<Dynamic>) ->
+          {
+            return Reflect.callMethod(cls, field, params);
+          }
+        });
       }
       return usingMap;
     }
@@ -1818,22 +1968,23 @@ class PolymodScriptClass
       var fields:Array<FieldDecl> = scriptDecl.staticFields;
       if (fields.length == 0) return null;
 
-      var usingMap:Map<String, Array<Dynamic>->Dynamic> = [];
+      var usingMap:Map<String, StaticExtensionField> = [];
       for (fld in fields)
       {
         switch (fld.kind)
         {
           case KFunction(f):
-            if (fld.meta.findIndex((m) -> m.name == ':noUsing') != -1)
+            if (f.args.length == 0 || fld.meta.exists((m) -> m.name == ':noUsing'))
               continue;
 
-            var fldName = fld.name;
-
-            var func:Dynamic = function(params:Array<Dynamic>)
-            {
-              return callScriptClassStaticFunction(path, fldName, params);
-            };
-            usingMap.set(fldName, func);
+            usingMap.set(fld.name, {
+              sourceClassName: path,
+              signatureType: null,
+              invoker: (params:Array<Dynamic>) ->
+              {
+                return callScriptClassStaticFunction(path, fld.name, params);
+              }
+            });
 
           default:
             // do nothing
@@ -1853,8 +2004,49 @@ class PolymodScriptClass
         cls = importOverrides.get(clsName);
       else
         cls = Type.resolveClass(clsName);
-      
       return createUsingFromNative(cls);
     }
   }
+}
+
+/**
+ * Represents a static extension field added by an `using` import.
+ * Holds its source class name, the signature type and its invoker.
+ */
+typedef StaticExtensionField =
+{
+  /**
+   * The class that owns this static extension field.
+   */
+  var sourceClassName:String;
+
+  /**
+   * The resolved type of the first argument, which the receiver is passed to.
+   * If `null`, it acts like it's `Dynamic`.
+   */
+  var signatureType:Null<Any>;
+
+  /**
+   * A function that calls this static extension on the source class.
+   */
+  var invoker:Null<Array<Dynamic>->Dynamic>;
+}
+
+/**
+ * A container of static extensions resolutions.
+ * This is a class to avoid overhead with dynamic field lookup, as it may be accessed frequently.
+ */
+#if !debug @:unreflective #end
+@:structInit
+class StaticExtensionDispatcher
+{
+  /**
+   * A list of static extension functions with identical names.
+   */
+  public var extensions:Array<StaticExtensionField>;
+
+  /**
+   * A cache of the resolved invokers, mapped by type name.
+   */
+  public var resolutionByTypeName:Map<String, Array<Dynamic>->Dynamic>;
 }

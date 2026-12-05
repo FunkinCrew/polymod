@@ -9,6 +9,7 @@ import polymod.util.MacroUtil;
 #end
 
 using StringTools;
+using haxe.macro.Tools;
 
 /**
  * Provides a macro which, generates implementations of types so that they can be usable by HScript.
@@ -112,6 +113,20 @@ class PolymodScriptClassMacro
     return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchClassesExtendingInterfaces();
   }
 
+  /**
+   * @return An expression containing a map of classes,
+   * their static functions that are suitable as static extensions and their signature type.
+   */
+  public static macro function listStaticExtensionClasses():ExprOf<Map<String, Array<StaticExtensionEntry>>>
+  {
+    if (!onGenerateCallbackRegistered)
+    {
+      onGenerateCallbackRegistered = true;
+      haxe.macro.Context.onGenerate(onGenerate);
+    }
+
+    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchStaticExtensionClasses();
+  }
 
   #if macro
   static var onGenerateCallbackRegistered:Bool = false;
@@ -130,6 +145,7 @@ class PolymodScriptClassMacro
       };
     var interfaces:Map<String, Array<Dynamic>> = [];
     var classesExtendingInterfaces:Map<String, Array<String>> = [];
+    var staticExtensions:Map<String, Array<StaticExtensionEntry>> = [];
     var interfaceCount:Int = 0;
 
     var startTime:Float = Sys.time();
@@ -249,6 +265,64 @@ class PolymodScriptClassMacro
               }
               classesExtendingInterfaces.set(classPath, extend);
             }
+
+            if (
+              !(
+                classType.isExtern
+                || classType.isAbstract
+                || classType.isPrivate
+                || classPack.startsWith('polymod')
+                || classPath.endsWith('_Impl_')
+                || classType.meta.has(':generic')
+              )
+              && classType.params.length == 0
+            )
+            {
+              var entry:Array<StaticExtensionEntry> = staticExtensions.get(classPath) ?? [];
+              var staticFields:Array<ClassField> = classType.statics.get();
+              for (field in staticFields)
+              {
+                // Get rid of any fields that are neither methods nor inaccessible to reflection.
+                if (!field.kind.match(FMethod(MethNormal | MethInline))) continue;
+                if (field.isExtern || field.isAbstract) continue;
+                if (field.meta.has(':unreflective') || field.meta.has(':noUsing') || field.meta.has(':native') || field.meta.has(':hlNative')) continue;
+                if (field.name.startsWith('get_') || field.name.startsWith('set_')) continue;
+                if (MacroUtil.isPatchField(field.name)) continue;
+
+                final RESERVED_NAMES:Array<String> = [
+                  'scriptInit',
+                  'scriptStaticGet',
+                  'scriptStaticSet',
+                  'scriptStaticHas',
+                  'scriptStaticHasFunc',
+                  'scriptStaticCall',
+                ];
+                if (RESERVED_NAMES.contains(field.name)) continue;
+
+                switch (Context.follow(field.type))
+                {
+                  case TFun(args, _) if (args.length > 0):
+                    var flwType:Type = Context.followWithAbstracts(args[0].t);
+                    var firstArgTypeName:Null<String> = null;
+                    switch (flwType)
+                    {
+                      case TInst(_.toString() => name, _) | TEnum(_.toString() => name, _) | TAbstract(_.toString() => name, _):
+                        // No way to infer type parameters on runtime.
+                        if (!Lambda.exists(field.params, (tp) -> tp.t.toString() == name))
+                        {
+                          firstArgTypeName = name;
+                        }
+                      default:
+                    }
+                    entry.push({
+                      name: field.name,
+                      signatureTypeName: firstArgTypeName
+                    });
+                    staticExtensions.set(classPath, entry);
+                  default:
+                }
+              }
+            }
           }
 
           addPackageClass(classPack, classPath);
@@ -341,6 +415,7 @@ class PolymodScriptClassMacro
       packages: packageEntries,
       interfaceEntries: interfaces,
       extendingInterfaces: classesExtendingInterfaces,
+      staticExtensionCandidates: staticExtensions
     };
 
     var metaDataHXSF = haxe.Serializer.run(metaData);
@@ -788,6 +863,13 @@ class PolymodScriptClassMacro
     return metadata.extendingInterfaces;
   }
 
+  public static function fetchStaticExtensionClasses():Map<String, Array<StaticExtensionEntry>>
+  {
+    var metadata = fetchMetadata();
+
+    return metadata.staticExtensionCandidates;
+  }
+
   #if js
   static var PACKAGE_NAME_INVALID = ~/[^.a-zA-Z0-9]/;
 
@@ -815,11 +897,16 @@ typedef AbstractImplEntry =
   polymodCls:Null<Class<Dynamic>>,
 };
 
-
 typedef InterfaceFieldDecl =
 {
   var name:String;
   var access:Array<String>;
   var kind:String;
   var kindParams:Dynamic;
+}
+
+typedef StaticExtensionEntry =
+{
+  var name:String;
+  var signatureTypeName:Null<String>;
 }
