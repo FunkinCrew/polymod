@@ -256,7 +256,7 @@ class ScriptPreheater
       || (PolymodScriptClass.scriptInterp.functions != null && PolymodScriptClass.scriptInterp.functions.exists(name))
     ) return true;
     if ((owner.imports != null && owner.imports.exists(name)) || (owner.importsToValidate != null && owner.importsToValidate.exists(name))) return true;
-    if (name == owner.name || name == ownerName || name == Util.getFullClassName(owner)) return true;
+    if (name == owner.name || name == ownerName || name == Util.getFullyQualifiedName(owner)) return true;
     if (
       Interp._scriptClassDescriptors.exists(name)
       || Interp._scriptInterfaceDescriptors.exists(name)
