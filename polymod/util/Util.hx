@@ -845,11 +845,28 @@ class Util
   }
 
   /**
-   * Retrieves the full qualified name of a class declaration.
+   * Retrieves the fully qualified name of a scripted type declaration.  
+   * Scripted type declarations include `ClassDecl`s, `EnumDecl`s,
+   * and anything that is an extension of `ModuleType`.
+   * @param moduleType The module type.
+   * @return String
+   */
+  public static inline function getFullyQualifiedName(moduleType:ModuleType):String
+  {
+    if (moduleType.pkg != null && moduleType.pkg.length > 0)
+    {
+      return moduleType.pkg.join('.') + '.' + moduleType.name;
+    }
+    return moduleType.name;
+  }
+
+  /**
+   * Retrieves the full qualified name of a scripted class declaration.
    * @param clsDecl The class declaration.
    * @return String
    */
-  public static function getFullClassName(clsDecl:ClassDecl):String
+  @:deprecated('Use getFullyQualifiedName instead.')
+  public static inline function getFullClassName(clsDecl:ClassDecl):String
   {
     if (clsDecl.pkg != null && clsDecl.pkg.length > 0)
     {
@@ -863,8 +880,9 @@ class Util
    * @param enumDecl The enum declaration.
    * @return String
    */
-  public static function getFullEnumClass(enumDecl:EnumDecl):String
+  @:deprecated('Use getFullyQualifiedName instead.')
+  public static inline function getFullEnumClass(enumDecl:EnumDecl):String
   {
-    return enumDecl.pkg != null ? '${enumDecl.pkg.join('.')}.${enumDecl}' : enumDecl.name;
+    return (enumDecl.pkg != null && enumDecl.pkg.length > 0) ? '${enumDecl.pkg.join('.')}.${enumDecl.name}' : enumDecl.name;
   }
 }

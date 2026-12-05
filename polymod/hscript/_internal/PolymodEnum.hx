@@ -165,7 +165,7 @@ class PolymodEnum
 
   public function getFullName():String
   {
-    return Util.getFullEnumClass(_e);
+    return Util.getFullyQualifiedName(_e);
   }
 
   public function toString():String

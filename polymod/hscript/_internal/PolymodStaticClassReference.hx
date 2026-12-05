@@ -155,7 +155,7 @@ class PolymodStaticClassReference
    */
   public function getFullyQualifiedName():String
   {
-    return Util.getFullClassName(cls);
+    return Util.getFullyQualifiedName(cls);
   }
 
   public function toString():String
