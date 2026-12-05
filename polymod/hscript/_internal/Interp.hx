@@ -113,7 +113,7 @@ class Interp
 
   static var _staticFieldDeclCache:SafeMap<FieldDecl> = new SafeMap<FieldDecl>();
 
-  static var _classDeclUsingCache:SafeMap<Map<String, PolymodScriptClass.UsingDispatcher>> = new SafeMap<Map<String, PolymodScriptClass.UsingDispatcher>>();
+  static var _classDeclUsingCache:SafeMap<Map<String, PolymodScriptClass.StaticExtensionDispatcher>> = new SafeMap<Map<String, PolymodScriptClass.StaticExtensionDispatcher>>();
 
   static var _deprecatedTypes:SafeMap<String> = new SafeMap<String>();
   static var _deprecatedFields:SafeMap<Map<String, String>> = new SafeMap<Map<String, String>>();
@@ -355,7 +355,7 @@ class Interp
 
     if (usingFunction == null && _classDeclOverride != null)
     {
-      var usingFuncs:Map<String, PolymodScriptClass.UsingDispatcher> = [];
+      var usingFuncs:Map<String, PolymodScriptClass.StaticExtensionDispatcher> = [];
       PolymodScriptClass.buildExtensionFunctionCache(_classDeclOverride, usingFuncs);
 
       usingFunction = PolymodScriptClass.resolveUsingFunction(usingFuncs, f, o);
@@ -379,7 +379,7 @@ class Interp
 
     if (_classDeclOverride != null)
     {
-      var usingFuncs:Map<String, PolymodScriptClass.UsingDispatcher> = [];
+      var usingFuncs:Map<String, PolymodScriptClass.StaticExtensionDispatcher> = [];
       PolymodScriptClass.buildExtensionFunctionCache(_classDeclOverride, usingFuncs);
 
       return PolymodScriptClass.resolveUsingFunction(usingFuncs, f, o) != null;

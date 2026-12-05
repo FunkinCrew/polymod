@@ -114,9 +114,10 @@ class PolymodScriptClassMacro
   }
 
   /**
-   * @return An expression containing a map of each candidate static extension class, their suitable static functions and their signature type.
+   * @return An expression containing a map of classes,
+   * their static functions that are suitable as static extensions and their signature type.
    */
-  public static macro function listStaticExtensionCandidates():ExprOf<Map<String, Array<StaticExtensionEntry>>>
+  public static macro function listStaticExtensionClasses():ExprOf<Map<String, Array<StaticExtensionEntry>>>
   {
     if (!onGenerateCallbackRegistered)
     {
@@ -124,7 +125,7 @@ class PolymodScriptClassMacro
       haxe.macro.Context.onGenerate(onGenerate);
     }
 
-    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchStaticExtensionCandidates();
+    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchStaticExtensionClasses();
   }
 
   #if macro
@@ -315,7 +316,7 @@ class PolymodScriptClassMacro
                     }
                     entry.push({
                       name: field.name,
-                      typeName: firstArgTypeName
+                      signatureTypeName: firstArgTypeName
                     });
                     staticExtensions.set(classPath, entry);
                   default:
@@ -862,11 +863,11 @@ class PolymodScriptClassMacro
     return metadata.extendingInterfaces;
   }
 
-  public static function fetchStaticExtensionCandidates():Map<String, Array<StaticExtensionEntry>>
+  public static function fetchStaticExtensionClasses():Map<String, Array<StaticExtensionEntry>>
   {
     var metadata = fetchMetadata();
 
-    return (metadata.staticExtensionCandidates : Map<String, Array<StaticExtensionEntry>>).copy();
+    return metadata.staticExtensionCandidates;
   }
 
   #if js
@@ -907,5 +908,5 @@ typedef InterfaceFieldDecl =
 typedef StaticExtensionEntry =
 {
   var name:String;
-  var typeName:Null<String>;
+  var signatureTypeName:Null<String>;
 }
