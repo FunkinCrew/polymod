@@ -6,7 +6,7 @@ import polymod.hscript._internal.Expr;
 @:allow(polymod.hscript._internal.PolymodEnumValue)
 class PolymodEnum
 {
-  static final _staticUsingFunctionsCache:Map<String, Map<String, PolymodScriptClass.UsingDispatcher>> = [];
+  static final _staticUsingFunctionsCache:Map<String, Map<String, PolymodScriptClass.StaticExtensionDispatcher>> = [];
 
   /**
    * Internal cache for active `PolymodEnum` instances to optimize and prevent redundant allocations.
@@ -22,7 +22,7 @@ class PolymodEnum
    */
   var _fieldCach:Map<String, Dynamic> = new Map<String, Dynamic>();
 
-  public var usingFunctionsCache:Map<String, PolymodScriptClass.UsingDispatcher> = [];
+  public var usingFunctionsCache:Map<String, PolymodScriptClass.StaticExtensionDispatcher> = [];
 
   public function new(e:EnumDecl)
   {
@@ -144,7 +144,7 @@ class PolymodEnum
 
     if (_staticUsingFunctionsCache.exists(fullEnumName)) return usingFunctionsCache = _staticUsingFunctionsCache.get(fullEnumName);
 
-    var list:Map<String, PolymodScriptClass.UsingDispatcher> = [];
+    var list:Map<String, PolymodScriptClass.StaticExtensionDispatcher> = [];
     for (m in _e.meta)
     {
       if (m.name == ':using')
