@@ -214,6 +214,7 @@ enum ModuleDecl
 typedef ModuleType =
 {
   var name:String;
+  var ?pkg:Array<String>;
   var params:{}; // TODO : not yet parsed
   var meta:Metadata;
   var isPrivate:Bool;
@@ -255,11 +256,6 @@ typedef ClassDecl =
     If `true` the class is final and cannot be extended.
   **/
   var isFinal:Bool;
-
-  /**
-   * The package that the scripted class belongs to
-   */
-  var pkg:Array<String>;
 
   /**
    * The classes imported by the scripted class
@@ -349,7 +345,6 @@ typedef EnumDecl =
 {
   > ModuleType,
   var fields:Array<EnumFieldDecl>;
-  @:optional var pkg:Array<String>;
 }
 
 typedef EnumFieldDecl =
@@ -394,11 +389,6 @@ typedef InterfaceDecl =
   var fields:Array<FieldDecl>;
   var isExtern:Bool;
   var isFinal:Bool;
-
-  /**
-   * The package the interface belongs to
-   */
-  var pkg:Array<String>;
 }
 
 typedef FieldDecl =

@@ -168,7 +168,7 @@ class Interp
     if (_proxy == null)
     {
       var clsDecl = getClassDecl() ?? return null;
-      return Util.getFullClassName(clsDecl);
+      return Util.getFullyQualifiedName(clsDecl);
     }
 
     return _proxy.fullyQualifiedName;
@@ -857,7 +857,7 @@ class Interp
    */
   static function registerScriptClassBlacklist(cls:ClassDecl):Void
   {
-    var clsName:String = Util.getFullClassName(cls);
+    var clsName:String = Util.getFullyQualifiedName(cls);
     if (cls.meta.length > 0 && cls.meta.findIndex((m) -> return m.name == ':unreflective') != -1)
     {
       Polymod.blacklistScriptClassImport(clsName);
@@ -938,7 +938,7 @@ class Interp
   }
   static function registerScriptClass(c:ClassDecl)
   {
-    var name = Util.getFullClassName(c);
+    var name = Util.getFullyQualifiedName(c);
 
     if (checkDuplicate(name)) return;
 
@@ -4888,7 +4888,7 @@ class Interp
           };
           registerScriptClassBlacklist(classDecl);
           registerScriptClass(classDecl);
-          scriptClassOrigins.set(Util.getFullClassName(classDecl), origin);
+          scriptClassOrigins.set(Util.getFullyQualifiedName(classDecl), origin);
         case DInterface(i):
           if (isImportFile) continue;
 
@@ -5240,7 +5240,7 @@ class Interp
       // Now we need to import scripted classes.
       for (cls in _scriptClassDescriptors)
       {
-        var clsPath:String = Util.getFullClassName(cls);
+        var clsPath:String = Util.getFullyQualifiedName(cls);
         var classImport:ClassImport =
         {
           name: cls.name,
@@ -5377,7 +5377,7 @@ class Interp
 
     for (cls in _scriptClassDescriptors)
     {
-      var clsPath = Util.getFullClassName(cls);
+      var clsPath = Util.getFullyQualifiedName(cls);
 
       // Automatically import classes with the same package or a parent package.
       // First scripted classes.
@@ -5389,7 +5389,7 @@ class Interp
         {
           name: imp.name,
           pkg: imp.pkg,
-          fullPath: Util.getFullClassName(imp)
+          fullPath: Util.getFullyQualifiedName(imp)
         }
 
         if ((imp.pkg?.length ?? 0) == 0)
