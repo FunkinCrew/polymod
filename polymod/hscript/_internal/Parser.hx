@@ -789,10 +789,12 @@ class Parser
     {
       error(EUnexpectedKeyword(name, type), currentPos, currentPos);
     }
+    #if POLYMOD_STRICT_SYNTAX
     else if (isType && !~/^_*[A-Z]/.match(name))
     {
       error(EInvalidTypeName(type), currentPos, currentPos);
     }
+    #end
   }
 
   function isMapCompr(e:Expr):Bool
