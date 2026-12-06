@@ -593,21 +593,25 @@ class PolymodBaseClassMacro
           }
         ],
         ret: macro :Dynamic,
-        expr: macro
-        {
-          var skipAscFrom:Null<Array<String>> = _skipAscFrom;
-          if (skipAscFrom == null)
+        expr: useBridge() ? (macro
           {
-            skipAscFrom = [];
-            _skipAscFrom = skipAscFrom;
-          }
-          skipAscFrom.push(funcName);
+            if (_skipAscFrom == null) _skipAscFrom = [];
+            return polymod.hscript.PolymodScriptBridge.callSuperFunction(this, funcName, funcArgs ?? []);
+          }) : (macro
+          {
+            var skipAscFrom:Null<Array<String>> = _skipAscFrom;
+            if (skipAscFrom == null)
+            {
+              skipAscFrom = [];
+              _skipAscFrom = skipAscFrom;
+            }
+            skipAscFrom.push(funcName);
 
-          var output:Dynamic = Reflect.callMethod(this, Reflect.field(this, funcName), funcArgs ?? []);
-          skipAscFrom.remove(funcName);
+            var output:Dynamic = Reflect.callMethod(this, Reflect.field(this, funcName), funcArgs ?? []);
+            skipAscFrom.remove(funcName);
 
-          return output;
-        },
+            return output;
+          }),
       }),
     }
 

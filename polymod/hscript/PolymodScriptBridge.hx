@@ -95,6 +95,28 @@ class PolymodScriptBridge
     return script.callFunction(funcName, funcArgs ?? []);
   }
 
+  public static function callSuperFunction(instance:Dynamic, funcName:String, ?funcArgs:Array<Dynamic>):Dynamic
+  {
+    if (instance == null) return null;
+    // Skip blacklisted functions
+    if (PolymodScriptClass.isBlacklistedField(instance, funcName)) return null;
+
+    var skipList:Array<String> = Reflect.field(instance, "_skipAscFrom");
+    if (skipList == null)
+    {
+      skipList = [];
+      if (Reflect.hasField(instance, "_skipAscFrom")) Reflect.setField(instance, "_skipAscFrom", skipList);
+    }
+
+    skipList.push(funcName);
+
+    var fn:Dynamic = Reflect.field(instance, funcName);
+    var output:Dynamic = (fn != null) ? Reflect.callMethod(instance, fn, funcArgs ?? []) : null;
+
+    skipList.remove(funcName);
+    return output;
+  }
+
   public static function listExtending(clsPath:String):Array<String>
   {
     return PolymodScriptClass.listScriptClassesExtending(clsPath);
@@ -106,8 +128,11 @@ class PolymodScriptBridge
 
     if (clsRef == null)
     {
-      Polymod.error(SCRIPT_RUNTIME_EXCEPTION,
-        'Could not construct instance of scripted class (${clsName} extends ${underlyingClass})\nUnknown error building class reference', SCRIPT_RUNTIME);
+      Polymod.error(
+        SCRIPT_RUNTIME_EXCEPTION,
+        'Could not construct instance of scripted class (${clsName} extends ${underlyingClass})\nUnknown error building class reference',
+        SCRIPT_RUNTIME
+      );
       return null;
     }
 
@@ -117,8 +142,11 @@ class PolymodScriptBridge
 
       if (result == null)
       {
-        Polymod.error(SCRIPT_RUNTIME_EXCEPTION,
-          'Could not construct instance of scripted class (${clsName} extends ${underlyingClass}):\nUnknown error instantiating class', SCRIPT_RUNTIME);
+        Polymod.error(
+          SCRIPT_RUNTIME_EXCEPTION,
+          'Could not construct instance of scripted class (${clsName} extends ${underlyingClass}):\nUnknown error instantiating class',
+          SCRIPT_RUNTIME
+        );
         return null;
       }
 
@@ -126,8 +154,11 @@ class PolymodScriptBridge
     }
     catch (error)
     {
-      Polymod.error(SCRIPT_RUNTIME_EXCEPTION,
-        'Could not construct instance of scripted class (${clsName} extends ${underlyingClass}):\n${error}', SCRIPT_RUNTIME);
+      Polymod.error(
+        SCRIPT_RUNTIME_EXCEPTION,
+        'Could not construct instance of scripted class (${clsName} extends ${underlyingClass}):\n${error}',
+        SCRIPT_RUNTIME
+      );
       return null;
     }
   }
