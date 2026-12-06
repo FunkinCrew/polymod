@@ -58,12 +58,24 @@ class PolymodStaticAbstractReference
   }
 
   /**
+   * Whether the static blacklist names this field on the implementation class.
+   */
+  function isBlacklisted(fieldName:String):Bool
+  {
+    if (this.absImpl == null) return false;
+    var fields:Null<Array<String>> = PolymodScriptClass.blacklistedStaticFields.get(this.absImpl);
+    return fields != null && fields.contains(fieldName);
+  }
+
+  /**
    * Retrieve a static field of the abstract class.
    * @param fieldName The name of the field to retrieve.
    * @return The value of the field.
    */
   public function getField(fieldName:String):Dynamic
   {
+    if (isBlacklisted(fieldName)) throw 'Abstract class field ${absName}.${fieldName} is blacklisted and cannot be used in scripts.';
+
     if (this.absImpl != null)
     {
       if (Reflect.hasField(this.absImpl, fieldName))
@@ -100,6 +112,8 @@ class PolymodStaticAbstractReference
    */
   public function setField(fieldName:String, fieldValue:Dynamic):Dynamic
   {
+    if (isBlacklisted(fieldName)) throw 'Abstract class field ${absName}.${fieldName} is blacklisted and cannot be used in scripts.';
+
     if (this.absImpl != null)
     {
       if (Reflect.hasField(this.absImpl, fieldName))
