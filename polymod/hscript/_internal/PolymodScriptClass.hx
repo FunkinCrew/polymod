@@ -906,13 +906,12 @@ class PolymodScriptClass
     {
       var clsName:String = Util.getTypeNameOf(v);
 
-      // This scripted class does not extend an interface.
-      if (!classesExtendingInterfaces.exists(clsName)) return false;
-
       // Check for whether the interface exists in the extends list.
       var interfaceList:Array<String> = classesExtendingInterfaces.get(clsName);
+      if (interfaceList != null && interfaceList.contains(typeFullName)) return true;
 
-      return interfaceList.contains(typeFullName);
+      var interfaceCls:Class<Dynamic> = Type.resolveClass(typeFullName);
+      return interfaceCls != null && #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (v, interfaceCls);
     }
 
     // If we're on this line then it means `v` isn't a scripted class and `t` is instead.
