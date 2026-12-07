@@ -372,6 +372,17 @@ class PolymodAssets
   }
 
   /**
+   * Get the ID of the mod that owns this asset.
+   *
+   * @param id The asset ID to query.
+   * @return The mod that owns the base asset.
+   */
+  public static function modIdOf(id:String):Null<String>
+  {
+    return Polymod.assetLibrary.modIdOf(id);
+  }
+
+  /**
    * Get a list of all asset IDs of the specified type.
    * Queries from base assets only, ignoring mods even if they are loaded.
    *
