@@ -6,4 +6,7 @@
 -main TestMain
 # Build 64-bit binaries like the games that use Polymod; hxcpp defaults to 32-bit on Windows.
 -D HXCPP_M64
+-D HXCPP_CHECK_POINTER
+-D HXCPP_STACK_LINE
+-D HXCPP_STACK_TRACE
 -cpp bin/cpp
