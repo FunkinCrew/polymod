@@ -4269,6 +4269,21 @@ class Interp
           return null;
         }
       }
+
+      // Remap static fields and apply target class alias if set.
+      if (PolymodScriptClass.staticFieldOverrides.exists(o))
+      {
+        var fieldOverrides = PolymodScriptClass.staticFieldOverrides.get(cast o);
+        if (fieldOverrides != null && fieldOverrides.exists(f))
+        {
+          var fieldOverride = fieldOverrides.get(f);
+          if (fieldOverride != null)
+          {
+            f = fieldOverride.aliasName ?? f;
+            o = fieldOverride.aliasClass ?? o;
+          }
+        }
+      }
     }
 
     // Override Std.isOfType to get our own function.
@@ -4485,6 +4500,21 @@ class Interp
         {
           error(EBlacklistedModule(clsName));
           return null;
+        }
+      }
+      
+      // Remap static fields and apply target class alias if set.
+      if (PolymodScriptClass.staticFieldOverrides.exists(o))
+      {
+        var fieldOverrides = PolymodScriptClass.staticFieldOverrides.get(cast o);
+        if (fieldOverrides != null && fieldOverrides.exists(f))
+        {
+          var fieldOverride = fieldOverrides.get(f);
+          if (fieldOverride != null)
+          {
+            f = fieldOverride.aliasName ?? f;
+            o = fieldOverride.aliasClass ?? o;
+          }
         }
       }
     }

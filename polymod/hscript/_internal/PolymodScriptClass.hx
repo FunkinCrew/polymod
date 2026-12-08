@@ -51,6 +51,11 @@ class PolymodScriptClass
   #end
 
   /**
+   * Remaps static fields per class to an optional `aliasName` and/or `aliasClass`.
+   */
+  public static final staticFieldOverrides:ObjectMap<Dynamic, Map<String, {?aliasName:String, ?aliasClass:Class<Dynamic>}>> = new ObjectMap<Dynamic, Map<String, {?aliasName:String, ?aliasClass:Class<Dynamic>}>>();
+
+  /**
    * Provide a class name along with a corresponding class to import it in every scripted class.
    */
   public static final defaultImports:Map<String, Class<Dynamic>> = new Map<String, Class<Dynamic>>();
