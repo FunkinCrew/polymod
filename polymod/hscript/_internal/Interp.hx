@@ -5907,9 +5907,9 @@ class Interp
    * Checks to see if the given class is deprecated and warns the user if so.
    * @param cls The class to check. If this is deprecated as well it'll thrown an error.
    */
-  public function checkTypeForDeprecation(cls:String):Void
+  public function checkTypeForDeprecation(cls:Null<String>):Void
   {
-    if (!_deprecatedTypes.exists(cls) || _cachedDeprecatedTypes.contains(cls))
+    if (cls == null || !_deprecatedTypes.exists(cls) || _cachedDeprecatedTypes.contains(cls))
       return;
 
     var message:String = _deprecatedTypes.get(cls);
@@ -5924,9 +5924,9 @@ class Interp
    * @param cls The class to check. If this is deprecated as well it'll thrown an error.
    * @param f The field to check.
    */
-  public function checkFieldForDeprecation(cls:String, f:String):Void
+  public function checkFieldForDeprecation(cls:Null<String>, f:String):Void
   {
-    if (!_deprecatedFields.get(cls)?.exists(f) ?? false)
+    if (cls == null || !_deprecatedFields.get(cls)?.exists(f) ?? false)
       return;
 
     // If we've already warned the user the field has been deprecated, don't warn them again.

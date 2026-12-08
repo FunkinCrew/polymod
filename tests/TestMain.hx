@@ -203,9 +203,7 @@ class TestMain
       var scriptCall = Reflect.field(stage, "scriptCall");
       assertTrue(Reflect.isFunction(scriptCall), "Generated scriptCall bridge should exist");
       assertEquals(7, Reflect.callMethod(stage, scriptCall, ["addScriptOnly", [2]]));
-      #if !interp // This is failing with a Null Access on eval only for some reason.
       assertEquals("first,second:value:more", Reflect.callMethod(stage, scriptCall, ["testUsingExtensions", []]));
-      #end
 
       var scriptGet = Reflect.field(stage, "scriptGet");
       var scriptSet = Reflect.field(stage, "scriptSet");
