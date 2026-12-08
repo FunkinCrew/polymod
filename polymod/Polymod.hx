@@ -1350,6 +1350,74 @@ class Polymod
   }
 
   /**
+   * Remaps one or more static fields on a target class to an optional `aliasName` and/or `aliasClass`.
+   * @param targetClass The class whose static field accesses should be remapped.
+   * @param fields A map of original field names to override objects (`{?aliasName:String, ?aliasClass:Class<Dynamic>}`).
+   */
+  public static function addStaticFieldOverrides(targetClass:Class<Dynamic>, fields:Map<String, {?aliasName:String, ?aliasClass:Class<Dynamic>}>):Void
+  {
+    if (targetClass == null || fields == null) return;
+
+    var fieldOverrides = PolymodScriptClass.staticFieldOverrides.get(targetClass);
+    if (fieldOverrides == null)
+    {
+      fieldOverrides = new Map<String, {?aliasName:String, ?aliasClass:Class<Dynamic>}>();
+      PolymodScriptClass.staticFieldOverrides.set(targetClass, fieldOverrides);
+    }
+
+    for (fieldName => fieldOverride in fields)
+    {
+      fieldOverrides.set(fieldName, fieldOverride);
+    }
+  }
+
+  /**
+   * Remaps a single static field on a target class to an optional `aliasName` and/or `aliasClass`.
+   * @param targetClass The class whose static field access should be remapped.
+   * @param fieldName The static field name accessed in scripts.
+   * @param aliasName Optional target field name (keeps `fieldName` if `null`).
+   * @param aliasClass Optional class to redirect this field access to (keeps `targetClass` if `null`).
+   */
+  public static function addStaticFieldOverride(targetClass:Class<Dynamic>, fieldName:String, ?aliasName:String, ?aliasClass:Class<Dynamic>):Void
+  {
+    if (targetClass == null || fieldName == null) return;
+
+    var fieldOverrides = PolymodScriptClass.staticFieldOverrides.get(targetClass);
+    if (fieldOverrides == null)
+    {
+      fieldOverrides = new Map<String, {?aliasName:String, ?aliasClass:Class<Dynamic>}>();
+      PolymodScriptClass.staticFieldOverrides.set(targetClass, fieldOverrides);
+    }
+
+    fieldOverrides.set(fieldName, {
+      aliasName: aliasName,
+      aliasClass: aliasClass
+    });
+  }
+
+  /**
+   * Removes static field override entries for a class, or a single field if specified.
+   * @param targetClass The target class to remove overrides for.
+   * @param fieldName Optional specific field name to remove; removes the whole class entry if `null`.
+   */
+  public static function removeStaticFieldOverride(targetClass:Class<Dynamic>, ?fieldName:String):Void
+  {
+    if (targetClass == null) return;
+
+    if (fieldName == null)
+    {
+      PolymodScriptClass.staticFieldOverrides.remove(targetClass);
+      return;
+    }
+
+    var fieldOverrides = PolymodScriptClass.staticFieldOverrides.get(targetClass);
+    if (fieldOverrides != null)
+    {
+      fieldOverrides.remove(fieldName);
+    }
+  }
+
+  /**
    * Define a class to be imported by default in all scripted classes.
    * @param importClass The class type to import.
    * @param importAlias (optional) The alias to use for the import. If not provided, the full class path will be used.
