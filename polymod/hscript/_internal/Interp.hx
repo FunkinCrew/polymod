@@ -1250,6 +1250,7 @@ class Interp
       {
         var superClass:PolymodAbstractScriptClass = cast(_proxy.superClass, PolymodScriptClass);
         superClass.inBypassAccessor = inBypassAccessor;
+        superClass.calledFromClass = true;
         return superClass.fieldWrite(id, v);
       }
       else
@@ -1350,6 +1351,7 @@ class Interp
             {
               var superClass:PolymodAbstractScriptClass = cast(_proxy.superClass, PolymodScriptClass);
               superClass.inBypassAccessor = inBypassAccessor;
+              superClass.calledFromClass = true;
               return superClass.fieldWrite(id, v);
             }
 
@@ -1361,7 +1363,7 @@ class Interp
 
             // Directly assign the value.
             // This is needed because `assignValue` may sometimes be called from the constructor.
-            PolymodAbstractScriptClass.setClassObjectField(_proxy.superClass, id, v, inBypassAccessor);
+            PolymodAbstractScriptClass.setClassObjectField(_proxy.superClass, id, v, inBypassAccessor, true);
             return v;
           }
           else
@@ -1459,6 +1461,7 @@ class Interp
             if (ref == null) ref = PolymodStaticClassReference.tryBuild(importedClass.pkg.join('.'));
             if (ref != null)
             {
+              if (ref is PolymodStaticClassReference && assignPrivateStaticSet(cast(ref, PolymodStaticClassReference).getFullyQualifiedName(), id, v)) return v;
               return set(ref, path[path.length - 1], v);
             }
           }
@@ -1509,6 +1512,7 @@ class Interp
                 {
                   var superClass:PolymodAbstractScriptClass = cast(_proxy.superClass, PolymodScriptClass);
                   superClass.inBypassAccessor = inBypassAccessor;
+                  superClass.calledFromClass = true;
                   return superClass.fieldWrite(id, v);
                 }
 
@@ -1520,35 +1524,8 @@ class Interp
 
                 // Directly assign the value.
                 // This is needed because `assignValue` may sometimes be called from the constructor.
-                PolymodAbstractScriptClass.setClassObjectField(_proxy.superClass, id, v, inBypassAccessor);
+                PolymodAbstractScriptClass.setClassObjectField(_proxy.superClass, id, v, inBypassAccessor, true);
                 return v;
-              }
-            }
-            else
-            {
-              // Check if we are setting a final. If so, throw an error.
-              @:privateAccess
-              if (_proxy != null && _proxy._c != null)
-              {
-                if (_proxy._c.imports.exists(id0))
-                {
-                  var imp:ClassImport = _proxy._c.imports.get(id0);
-                  var finals:Array<String> = PolymodFinalMacro.getFinals(imp.fullPath);
-
-                  if (finals.contains(id))
-                  {
-                    error(EInvalidFinalSet(id));
-                    return null;
-                  }
-
-                  var privates:Array<String> = PolymodFinalMacro.getPrivateProperties(imp.fullPath);
-
-                  if (privates.contains(id))
-                  {
-                    error(EInvalidPropSet(id));
-                    return null;
-                  }
-                }
               }
             }
           default:
@@ -1588,7 +1565,7 @@ class Interp
 
   function assignPrivateStaticSet(fullClassName:String, id:String, v:Dynamic):Bool
   {
-    if (fullClassName == getClassFullyQualifiedName())
+    if (inSuperChain(fullClassName))
     {
       var fieldDecl = getScriptClassStaticFieldDecl(fullClassName, id);
       if (fieldDecl != null)
@@ -1683,7 +1660,7 @@ class Interp
         v = fop(expr(e1), expr(e2));
         if (l != null && l.isfinal && l.r != null)
         {
-          return error(EInvalidAccess(id));
+          return error(EInvalidFinalSet(id));
         }
 
         if (l == null)
@@ -2538,7 +2515,7 @@ class Interp
   {
     return new EReg(r, opt);
   }
-  
+
   @:noInline function expr_EForGen(it:Expr, e:Expr):Null<Dynamic>
   {
     Tools.getKeyIterator(it, (vk, vv, it) ->
@@ -4502,7 +4479,7 @@ class Interp
           return null;
         }
       }
-      
+
       // Remap static fields and apply target class alias if set.
       if (PolymodScriptClass.staticFieldOverrides.exists(o))
       {
@@ -4554,6 +4531,8 @@ class Interp
       return null;
     }
 
+    var calledFromClass = inSuperChain(o);
+
     // Otherwise, we assume the field is fine to use.
     if (Std.isOfType(o, PolymodStaticAbstractReference))
     {
@@ -4587,6 +4566,7 @@ class Interp
       if (proxy.fieldExists(f))
       {
         proxy.inBypassAccessor = inBypassAccessor;
+        proxy.calledFromClass = calledFromClass;
         return proxy.fieldWrite(f, v);
       }
       else if (proxy.superClass != null && proxy.superHasField(f))
@@ -4595,6 +4575,7 @@ class Interp
         {
           var superClass:PolymodAbstractScriptClass = cast(proxy.superClass, PolymodScriptClass);
           superClass.inBypassAccessor = inBypassAccessor;
+          superClass.calledFromClass = calledFromClass;
           return superClass.fieldWrite(f, v);
         }
 
@@ -4610,7 +4591,11 @@ class Interp
     {
       if (o.scriptSet != null)
       {
-        if (o._asc != null) o._asc.inBypassAccessor = inBypassAccessor;
+        if (o._asc != null)
+        {
+          o._asc.inBypassAccessor = inBypassAccessor;
+          o._asc.calledFromClass = calledFromClass;
+        }
         return o.scriptSet(f, v);
       }
 
@@ -4627,7 +4612,7 @@ class Interp
 
     try
     {
-      PolymodAbstractScriptClass.setClassObjectField(o, f, v, inBypassAccessor);
+      PolymodAbstractScriptClass.setClassObjectField(o, f, v, inBypassAccessor, calledFromClass);
     }
     catch (e)
     {
@@ -4645,6 +4630,26 @@ class Interp
       }
     }
     return v;
+  }
+
+  function inSuperChain(obj:Dynamic):Bool
+  {
+    if (obj == null) return false;
+    
+    if (isHScriptedClass(obj)) obj = obj._asc;
+
+    var objName:String = null;
+
+    if (obj is PolymodScriptClass || obj is PolymodStaticClassReference)
+    {
+      objName = Util.getScriptClassName(obj);
+    }
+    else
+    {
+      objName = obj is String ? obj : Util.getTypeNameOf(obj);
+    }
+
+    return PolymodScriptClass.getSuperClasses(getClassDecl()).contains(objName) || objName == getClassFullyQualifiedName();
   }
 
   inline function isHScriptedClass(o:Dynamic):Bool
@@ -6244,7 +6249,7 @@ class Interp
     }
   }
 
-  public function setScriptClassStaticField(clsName:String, fieldName:String, value:Dynamic, bypassAccessor:Bool = true):Null<Dynamic>
+  public function setScriptClassStaticField(clsName:String, fieldName:String, value:Dynamic, bypassAccessor:Bool = false):Null<Dynamic>
   {
     var prefixedName = clsName + '#' + fieldName;
     var fieldDecl = getScriptClassStaticFieldDecl(clsName, fieldName);
