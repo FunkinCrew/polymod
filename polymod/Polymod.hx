@@ -9,8 +9,8 @@ import thx.semver.VersionRule;
 import polymod.format.JsonHelp;
 import polymod.format.ParseRules;
 import polymod.fs.PolymodFileSystem;
-import polymod.hscript._internal.Parser;
-import polymod.hscript._internal.PolymodScriptClass;
+import polymod.hscript._internal.backend.Parser;
+import polymod.hscript._internal.types.PolymodScriptClass;
 import polymod.util.DependencyUtil;
 import polymod.util.VersionUtil;
 import thx.semver.Version;
@@ -202,7 +202,7 @@ enum Framework
  * A system for modifying the behavior of existing asset frameworks,
  * for the creation of atomic modding systems for your game.
  */
-@:allow(polymod.hscript._internal.PolymodScriptClass)
+@:allow(polymod.hscript._internal.types.PolymodScriptClass)
 @:allow(polymod.PolymodAssets)
 class Polymod
 {
@@ -396,7 +396,7 @@ class Polymod
       {
         Polymod.registerAllScriptClasses();
 
-        var classList = polymod.hscript._internal.PolymodScriptClass.listScriptClasses();
+        var classList = polymod.hscript._internal.types.PolymodScriptClass.listScriptClasses();
         Polymod.info(SCRIPT_PARSE_DONE, 'Parsed and registered ${classList.length} scripted classes.');
       }
     }
@@ -877,7 +877,7 @@ class Polymod
     var name:Null<String> = Type.getClassName(cls);
     if (name == null) return false;
 
-    return polymod.hscript._internal.PolymodCppiaClassReference.isScriptClass(name);
+    return polymod.hscript._internal.types.reference.PolymodCppiaClassReference.isScriptClass(name);
     #else
     return false;
     #end
@@ -890,18 +890,18 @@ class Polymod
   public static function clearScripts():Void
   {
     // Don't clear scripts several times.
-    if (!polymod.hscript._internal.PolymodScriptClass.scriptsInitialized) return;
+    if (!polymod.hscript._internal.types.PolymodScriptClass.scriptsInitialized) return;
 
-    polymod.hscript._internal.PolymodScriptClass.scriptsInitialized = false;
+    polymod.hscript._internal.types.PolymodScriptClass.scriptsInitialized = false;
 
     @:privateAccess
-    polymod.hscript._internal.PolymodScriptClass.clearScriptedClasses();
+    polymod.hscript._internal.types.PolymodScriptClass.clearScriptedClasses();
     polymod.patch.Patches.clear();
     #if POLYMOD_CPPIA
-    polymod.hscript._internal.PolymodCppiaClassReference.clearCppiaClasses();
+    polymod.hscript._internal.types.reference.PolymodCppiaClassReference.clearCppiaClasses();
     #end
     #if hscript_typer
-    polymod.hscript._internal.PolymodTyperEx.clearAllModules();
+    polymod.hscript._internal.backend.PolymodTyperEx.clearAllModules();
     #end
     polymod.hscript.ScriptRunner.clearScripts();
   }
@@ -934,7 +934,7 @@ class Polymod
 
       var cppiaPaths:Array<String> = allBytes.filter(path -> PolymodConfig.cppiaClassExt.exists(ext -> path.endsWith(ext)));
 
-      cppiaPaths = polymod.hscript._internal.PolymodCPPIATarget.select(cppiaPaths);
+      cppiaPaths = polymod.hscript._internal.cppia.PolymodCPPIATarget.select(cppiaPaths);
 
       for (binaryPath in cppiaPaths)
       {
@@ -969,7 +969,7 @@ class Polymod
           continue;
         }
 
-        var registered = polymod.hscript._internal.PolymodCppiaClassReference.registerModule(data, path);
+        var registered = polymod.hscript._internal.types.reference.PolymodCppiaClassReference.registerModule(data, path);
         results.set(path, registered.length > 0);
 
         if (registered.length == 0)
@@ -977,7 +977,7 @@ class Polymod
           Polymod.warning(SCRIPT_PARSE_FAILED, 'Compiled script "$path" registered no classes, so nothing in it can be used.', SCRIPT_RUNTIME);
         }
       }
-      polymod.hscript._internal.PolymodCppiaClassReference.unloadInactiveModules();
+      polymod.hscript._internal.types.reference.PolymodCppiaClassReference.unloadInactiveModules();
     }
     #end
   }
@@ -990,7 +990,7 @@ class Polymod
       var allBytes:Array<String> = Polymod.assetLibrary.list(BYTES);
       var cppiaPaths:Array<String> = allBytes.filter(path -> PolymodConfig.cppiaClassExt.exists(ext -> path.endsWith(ext)));
 
-      cppiaPaths = polymod.hscript._internal.PolymodCPPIATarget.select(cppiaPaths);
+      cppiaPaths = polymod.hscript._internal.cppia.PolymodCPPIATarget.select(cppiaPaths);
 
       var futures:Array<lime.app.Future<Bool>> = [];
       for (binaryPath in cppiaPaths)
@@ -1022,7 +1022,7 @@ class Polymod
           {
             try
             {
-              var registered = polymod.hscript._internal.PolymodCppiaClassReference.registerModule(bytes, path);
+              var registered = polymod.hscript._internal.types.reference.PolymodCppiaClassReference.registerModule(bytes, path);
               if (registered.length == 0)
               {
                 Polymod.warning(SCRIPT_PARSE_FAILED, 'Compiled script "$path" registered no classes, so nothing in it can be used.', SCRIPT_RUNTIME);
@@ -1082,7 +1082,7 @@ class Polymod
 
     try
     {
-      polymod.hscript._internal.ScriptPreheater.run();
+      polymod.hscript._internal.backend.ScriptPreheater.run();
     }
     catch (error:Dynamic)
     {
@@ -1131,7 +1131,7 @@ class Polymod
             }
           }
           Polymod.debug('Registering scripted class "$path"');
-          var result = polymod.hscript._internal.PolymodScriptClass.registerScriptClassByPath(path);
+          var result = polymod.hscript._internal.types.PolymodScriptClass.registerScriptClassByPath(path);
           results.set(path, result);
         }
       }
@@ -1141,12 +1141,12 @@ class Polymod
       #if hscript_typer
       // in the future typed modules might have a use
       // but for now we just ignore the typed modules that are returned
-      var _ = polymod.hscript._internal.PolymodTyperEx.typeAllModules();
+      var _ = polymod.hscript._internal.backend.PolymodTyperEx.typeAllModules();
       #end
-      polymod.hscript._internal.Interp.validateImports();
+      polymod.hscript._internal.backend.Interp.validateImports();
       Polymod.preheatScriptClasses();
-      polymod.hscript._internal.PolymodScriptClass.reloadPersistentStaticFields();
-      polymod.hscript._internal.PolymodScriptClass.scriptsInitialized = true;
+      polymod.hscript._internal.types.PolymodScriptClass.reloadPersistentStaticFields();
+      polymod.hscript._internal.types.PolymodScriptClass.scriptsInitialized = true;
       polymod.patch.Patches.registerDeclared();
 
       if (Polymod.onScriptsLoaded != null) Polymod.onScriptsLoaded();
@@ -1192,7 +1192,7 @@ class Polymod
           }
           if (!Polymod.assetLibrary.exists(path)) throw 'Couldn\'t find file "$textPath" (tried libraries ${libraryIds})';
         }
-        var future = polymod.hscript._internal.PolymodScriptClass.registerScriptClassByPathAsync(path);
+        var future = polymod.hscript._internal.types.PolymodScriptClass.registerScriptClassByPathAsync(path);
         if (future != null) futures.push(future);
       }
     }
@@ -1200,14 +1200,14 @@ class Polymod
     return lime.app.Promise.allSettled(futures).then((results) ->
     {
       #if POLYMOD_CPPIA
-      polymod.hscript._internal.PolymodCppiaClassReference.unloadInactiveModules();
+      polymod.hscript._internal.types.reference.PolymodCppiaClassReference.unloadInactiveModules();
       #end
 
       // Once all scripts have been registered, THEN validate the imports.
-      polymod.hscript._internal.Interp.validateImports();
+      polymod.hscript._internal.backend.Interp.validateImports();
       Polymod.preheatScriptClasses();
-      polymod.hscript._internal.PolymodScriptClass.reloadPersistentStaticFields();
-      polymod.hscript._internal.PolymodScriptClass.scriptsInitialized = true;
+      polymod.hscript._internal.types.PolymodScriptClass.reloadPersistentStaticFields();
+      polymod.hscript._internal.types.PolymodScriptClass.scriptsInitialized = true;
       polymod.patch.Patches.registerDeclared();
 
       if (Polymod.onScriptsLoaded != null) Polymod.onScriptsLoaded();
@@ -1354,14 +1354,16 @@ class Polymod
    * @param targetClass The class whose static field accesses should be remapped.
    * @param fields A map of original field names to override objects (`{?aliasName:String, ?aliasClass:Class<Dynamic>}`).
    */
-  public static function addStaticFieldOverrides(targetClass:Class<Dynamic>, fields:Map<String, {?aliasName:String, ?aliasClass:Class<Dynamic>}>):Void
+  public static function addStaticFieldOverrides(targetClass:Class<Dynamic>, fields:Map<String,
+    {?aliasName:String, ?aliasClass:Class<Dynamic>}>):Void
   {
     if (targetClass == null || fields == null) return;
 
     var fieldOverrides = PolymodScriptClass.staticFieldOverrides.get(targetClass);
     if (fieldOverrides == null)
     {
-      fieldOverrides = new Map<String, {?aliasName:String, ?aliasClass:Class<Dynamic>}>();
+      fieldOverrides = new Map<String,
+        {?aliasName:String, ?aliasClass:Class<Dynamic>}>();
       PolymodScriptClass.staticFieldOverrides.set(targetClass, fieldOverrides);
     }
 
@@ -1385,7 +1387,8 @@ class Polymod
     var fieldOverrides = PolymodScriptClass.staticFieldOverrides.get(targetClass);
     if (fieldOverrides == null)
     {
-      fieldOverrides = new Map<String, {?aliasName:String, ?aliasClass:Class<Dynamic>}>();
+      fieldOverrides = new Map<String,
+        {?aliasName:String, ?aliasClass:Class<Dynamic>}>();
       PolymodScriptClass.staticFieldOverrides.set(targetClass, fieldOverrides);
     }
 
@@ -1581,7 +1584,7 @@ class Polymod
   public static function blacklistScriptClassImport(importPath:String):Void
   {
     PolymodScriptClass.blacklistedScriptClasses.push(importPath);
-    polymod.hscript._internal.Interp.registryStamp++;
+    polymod.hscript._internal.backend.Interp.registryStamp++;
   }
 
   /**

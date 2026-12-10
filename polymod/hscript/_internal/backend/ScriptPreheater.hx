@@ -1,22 +1,20 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.backend;
 
 import polymod.Polymod;
 import polymod.Polymod.PolymodErrorCode;
 import polymod.Polymod.PolymodErrorOrigin;
-import polymod.hscript._internal.Expr.EnumDecl;
-import polymod.hscript._internal.Expr.ClassDecl;
-import polymod.hscript._internal.Expr.ClassImport;
-import polymod.hscript._internal.Expr.FieldDecl;
-import polymod.hscript._internal.Expr.FunctionDecl;
-import polymod.hscript._internal.Expr.VarDecl;
-import polymod.hscript._internal.Printer;
+import polymod.hscript._internal.backend.Interp;
+import polymod.hscript._internal.types.Expr;
+import polymod.hscript._internal.types.PolymodScriptClass;
+import polymod.hscript._internal.tools.Printer;
+import polymod.hscript._internal.tools.Tools;
 import polymod.util.Util;
 
 using Lambda;
 using StringTools;
 
-@:access(polymod.hscript._internal.Interp)
-@:access(polymod.hscript._internal.PolymodScriptClass)
+@:access(polymod.hscript._internal.backend.Interp)
+@:access(polymod.hscript._internal.types.PolymodScriptClass)
 class ScriptPreheater
 {
   /**

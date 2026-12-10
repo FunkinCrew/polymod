@@ -7,8 +7,10 @@ import haxe.Json;
  * Adding the annotation to the function will cause the associated script to be executed.
  * Adding the annotation to the class will allow specification of additional parameters which apply to all annotated functions.
  */
-@:autoBuild(polymod.hscript._internal.HScriptableMacro.build())
-interface HScriptable {}
+@:autoBuild(polymod.hscript._internal.macro.HScriptableMacro.build())
+interface HScriptable
+{
+}
 
 /**
  * Used to provide additional parameters to a script function.
@@ -88,7 +90,9 @@ class HScriptParams
     return this.pathNameDynId;
   }
 
-  public function new() {}
+  public function new()
+  {
+  }
 
   /**
    * Concatenate the provided list of constant identifiers to the existing list.
@@ -156,7 +160,8 @@ class HScriptParams
    */
   public function merge(newValue:HScriptParams)
   {
-    return this.mergeCancellable(newValue.cancellable)
+    return this
+      .mergeCancellable(newValue.cancellable)
       .mergeContext(newValue.context)
       .mergeOptional(newValue.optional)
       .mergePathName(newValue.pathName, newValue.pathNameDynId)

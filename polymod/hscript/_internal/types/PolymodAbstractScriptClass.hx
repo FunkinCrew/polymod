@@ -1,12 +1,15 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.types;
 
 import haxe.ds.ObjectMap;
 import polymod.util.Util;
+import polymod.hscript._internal.macro.PolymodFinalMacro;
+import polymod.hscript._internal.types.PolymodScriptClass;
+import polymod.hscript._internal.types.PolymodAbstractScriptClass;
 
 using StringTools;
 
 @:forward
-@:access(polymod.hscript._internal.PolymodScriptClass)
+@:access(polymod.hscript._internal.types.PolymodScriptClass)
 abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
 {
   static final fieldsCache:ObjectMap<Dynamic, Array<String>> = new ObjectMap();
@@ -105,7 +108,9 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
             superScriptClass.scriptOnly = onlyCheckScripts;
             return superScriptClass.fieldRead(name);
           }
-          catch (e:Dynamic) {}
+          catch (e:Dynamic)
+          {
+          }
         }
         else if (!onlyCheckScripts)
         {
@@ -132,7 +137,8 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
     throw 'field "$name" does not exist in script class "${this.fullyQualifiedName}"${this.superClass == null ? '' : ' or super class "${Type.getClassName(Type.getClass(this.superClass))}"'}';
   }
 
-  @:op(a.b) public function fieldRead(name:String):Dynamic
+  @:op(a.b)
+  public function fieldRead(name:String):Dynamic
   {
     var bypassAccessor = this.inBypassAccessor;
     this.inBypassAccessor = false;
@@ -180,7 +186,8 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
     return false;
   }
 
-  @:op(a.b) public function fieldWrite(name:String, value:Dynamic):Null<Dynamic>
+  @:op(a.b)
+  public function fieldWrite(name:String, value:Dynamic):Null<Dynamic>
   {
     var bypassAccessor = this.inBypassAccessor;
     this.inBypassAccessor = false;
@@ -255,7 +262,9 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
         superScriptClass.scriptOnly = onlyInScripts;
         return superScriptClass.fieldWrite(name, value);
       }
-      catch (e:Dynamic) {}
+      catch (e:Dynamic)
+      {
+      }
     }
     else
     {
@@ -267,18 +276,26 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
       {
         return this._interp.error(EBlacklistedField(name));
       }
-      
-      try {
+
+      try
+      {
         if (!onlyInScripts && setClassObjectField(this.superClass, name, value, bypassAccessor))
         {
           return value;
         }
-      } catch (e:String) {
-        if (e.contains('final')) {
+      }
+      catch (e:String)
+      {
+        if (e.contains('final'))
+        {
           return this._interp.error(EInvalidFinalSet(name));
-        } else if (e.contains('private')) {
+        }
+        else if (e.contains('private'))
+        {
           return this._interp.error(EInvalidPropSet(name));
-        } else {
+        }
+        else
+        {
           return this._interp.error(EInvalidAccess(name));
         }
       }
@@ -351,7 +368,8 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
    */
   public static function setClassObjectField(o:Dynamic, field:String, value:Dynamic, bypassAccessor:Bool = false):Bool
   {
-    if (Util.getTypeNameOf(o) == "Object") {
+    if (Util.getTypeNameOf(o) == "Object")
+    {
       Reflect.setProperty(o, field, value);
       return true;
     }
@@ -368,7 +386,8 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
       throw 'Cannot set private field $field';
     }
 
-    if (Std.isOfType(o, Class)) {
+    if (Std.isOfType(o, Class))
+    {
       // Set class fields.
       var fields = retrieveClassFields(o);
       if (fields.contains(field) || fields.contains('set_$field'))
@@ -378,7 +397,9 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
           Reflect.setProperty(o, field, value);
         return true;
       }
-    } else {
+    }
+    else
+    {
       // Set instance fields.
       var fields = retrieveClassObjectFields(o);
       if (fields.contains(field) || fields.contains('set_$field'))

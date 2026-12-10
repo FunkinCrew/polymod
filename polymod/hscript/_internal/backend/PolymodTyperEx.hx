@@ -1,7 +1,9 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.backend;
 
 #if hscript_typer
-import polymod.hscript._internal.Expr;
+import polymod.hscript._internal.backend.Interp;
+import polymod.hscript._internal.types.Expr;
+import polymod.hscript._internal.types.PolymodScriptClass;
 import hscript.typer.Typer;
 import hscript.typer.TypedExpr;
 

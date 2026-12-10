@@ -1,4 +1,4 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.macro;
 
 #if macro
 import haxe.macro.Context;
@@ -39,7 +39,7 @@ class PolymodScriptClassMacro
       haxe.macro.Context.onGenerate(onGenerate);
     }
 
-    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchAbstractImpls();
+    return macro polymod.hscript._internal.macro.PolymodScriptClassMacro.fetchAbstractImpls();
   }
 
   /**
@@ -54,7 +54,7 @@ class PolymodScriptClassMacro
       haxe.macro.Context.onGenerate(onGenerate);
     }
 
-    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchClassTypedefs();
+    return macro polymod.hscript._internal.macro.PolymodScriptClassMacro.fetchClassTypedefs();
   }
 
   /**
@@ -69,7 +69,7 @@ class PolymodScriptClassMacro
       haxe.macro.Context.onGenerate(onGenerate);
     }
 
-    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchEnumTypedefs();
+    return macro polymod.hscript._internal.macro.PolymodScriptClassMacro.fetchEnumTypedefs();
   }
 
   /**
@@ -83,7 +83,7 @@ class PolymodScriptClassMacro
       haxe.macro.Context.onGenerate(onGenerate);
     }
 
-    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchPackagesList();
+    return macro polymod.hscript._internal.macro.PolymodScriptClassMacro.fetchPackagesList();
   }
 
   /**
@@ -96,7 +96,7 @@ class PolymodScriptClassMacro
       onGenerateCallbackRegistered = true;
       haxe.macro.Context.onGenerate(onGenerate);
     }
-    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchInterfaceImpls();
+    return macro polymod.hscript._internal.macro.PolymodScriptClassMacro.fetchInterfaceImpls();
   }
 
   /**
@@ -110,7 +110,7 @@ class PolymodScriptClassMacro
       onGenerateCallbackRegistered = true;
       haxe.macro.Context.onGenerate(onGenerate);
     }
-    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchClassesExtendingInterfaces();
+    return macro polymod.hscript._internal.macro.PolymodScriptClassMacro.fetchClassesExtendingInterfaces();
   }
 
   /**
@@ -125,7 +125,7 @@ class PolymodScriptClassMacro
       haxe.macro.Context.onGenerate(onGenerate);
     }
 
-    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchStaticExtensionClasses();
+    return macro polymod.hscript._internal.macro.PolymodScriptClassMacro.fetchStaticExtensionClasses();
   }
 
   #if macro
@@ -139,7 +139,8 @@ class PolymodScriptClassMacro
 
     // Reset these, since onGenerate persists across multiple builds.
     var abstractImplEntries:Array<Array<String>> = [];
-    var typedefEntries:{classes:Array<Array<String>>, enums:Array<Array<String>>} = {
+    var typedefEntries:
+      {classes:Array<Array<String>>, enums:Array<Array<String>>} = {
         classes: [],
         enums: []
       };
@@ -182,13 +183,11 @@ class PolymodScriptClassMacro
               var fieldKind:Null<String> = null;
               var fieldKindParams:Dynamic = null;
 
-              if (field.isPublic)
-                fieldAccess.push('public');
+              if (field.isPublic) fieldAccess.push('public');
               else
                 fieldAccess.push('private');
 
-              if (staticFields.contains(field))
-                fieldAccess.push('static');
+              if (staticFields.contains(field)) fieldAccess.push('static');
 
               switch (field.kind)
               {
@@ -394,7 +393,9 @@ class PolymodScriptClassMacro
             Context.getType(polymodImplPath);
             hasPolymodImpl = true;
           }
-          catch (e) {}
+          catch (e)
+          {
+          }
 
           var entryData = [
             abstractPath,
@@ -425,12 +426,10 @@ class PolymodScriptClassMacro
 
     var duration:Float = endTime - startTime;
 
-    Context.info('PolymodScriptClassMacro: '
-      + 'Registered ${abstractImplEntries.length} abstract impls, '
-      + '${typedefEntries.classes.length + typedefEntries.enums.length} typedefs, '
-      + '${interfaceCount} interfaces '
-      + 'in ${duration} sec.',
-      Context.currentPos());
+    Context.info(
+      'PolymodScriptClassMacro: ' + 'Registered ${abstractImplEntries.length} abstract impls, ' + '${typedefEntries.classes.length + typedefEntries.enums.length} typedefs, ' + '${interfaceCount} interfaces ' + 'in ${duration} sec.',
+      Context.currentPos()
+    );
   }
 
   static function onAfterTyping(types:Array<ModuleType>):Void
@@ -533,13 +532,12 @@ class PolymodScriptClassMacro
 
                   if (canGet || canSet)
                   {
-                    fields.push(
-                      {
-                        pos: Context.currentPos(),
-                        name: field.name,
-                        access: [Access.APublic, Access.AStatic],
-                        kind: FProp(canGet ? 'get' : 'never', canSet ? 'set' : 'never', (macro :Dynamic), null)
-                      });
+                    fields.push({
+                      pos: Context.currentPos(),
+                      name: field.name,
+                      access: [Access.APublic, Access.AStatic],
+                      kind: FProp(canGet ? 'get' : 'never', canSet ? 'set' : 'never', (macro :Dynamic), null)
+                    });
 
                     var fieldExpr:Expr = null;
                     try
@@ -557,37 +555,34 @@ class PolymodScriptClassMacro
 
                     if (canGet)
                     {
-                      fields.push(
-                        {
-                          pos: Context.currentPos(),
-                          name: 'get_${field.name}',
-                          access: [Access.APublic, Access.AStatic],
-                          kind: FFun(
-                            {
-                              args: [],
-                              ret: null,
-                              expr: macro
-                              {@:privateAccess return ${fieldExpr};}
-                            })
-                        });
+                      fields.push({
+                        pos: Context.currentPos(),
+                        name: 'get_${field.name}',
+                        access: [Access.APublic, Access.AStatic],
+                        kind: FFun({
+                          args: [],
+                          ret: null,
+                          expr: macro
+                          {@:privateAccess return ${fieldExpr};}
+                        })
+                      });
                     }
 
                     if (canSet)
                     {
-                      fields.push(
-                        {
-                          pos: Context.currentPos(),
-                          name: 'set_${field.name}',
-                          access: [Access.APublic, Access.AStatic],
-                          kind: FFun(
-                            {
-                              args: [
-                                {name: 'value'}],
-                              ret: null,
-                              expr: macro
-                              {@:privateAccess return ${fieldExpr} = value;}
-                            })
-                        });
+                      fields.push({
+                        pos: Context.currentPos(),
+                        name: 'set_${field.name}',
+                        access: [Access.APublic, Access.AStatic],
+                        kind: FFun({
+                          args: [{
+                            name: 'value'
+                          }],
+                          ret: null,
+                          expr: macro
+                          {@:privateAccess return ${fieldExpr} = value;}
+                        })
+                      });
                     }
                   }
 
@@ -603,50 +598,57 @@ class PolymodScriptClassMacro
                     case TFun(args, ret):
                       if (args.length == 0 || args[0].name != 'this') continue;
 
-                      var fieldArgs = [for (a in args.slice(1)) {name: a.name, type: null}];
+                      var fieldArgs = [for (a in args.slice(1)) {
+                        name: a.name,
+                        type: null
+                      }];
 
-                      var absType = TPath(
-                        {
-                          pack: abstractType.pack,
-                          name: abstractType.module.split('.').pop(),
-                          sub: abstractType.name,
-                          params: [for (_ in abstractType.params) TPType((macro :Dynamic))]
-                        });
+                      var absType = TPath({
+                        pack: abstractType.pack,
+                        name: abstractType.module.split('.').pop(),
+                        sub: abstractType.name,
+                        params: [for (_ in abstractType.params) TPType((macro :Dynamic))]
+                      });
 
                       var isVoid = haxe.macro.TypeTools.toString(ret) == 'Void';
                       var callExprString = '${isVoid ? '' : 'returnValue = '}__typedThis.${field.name}(${[for (a in fieldArgs) a.name].join(', ')})';
 
-                      fields.push(
-                        {
-                          pos: Context.currentPos(),
-                          name: field.name,
-                          access: [Access.APublic, Access.AStatic],
-                          kind: FFun(
+                      fields.push({
+                        pos: Context.currentPos(),
+                        name: field.name,
+                        access: [Access.APublic, Access.AStatic],
+                        kind: FFun({
+                          args: [
                             {
-                              args: [
-                                {name: '__interp', type: (macro :polymod.hscript._internal.Interp)},
-                                {name: '__expr', type: (macro :polymod.hscript._internal.Expr)},
-                                {name: '__this', type: (macro :Dynamic)}
-                              ].concat(fieldArgs),
-                              ret: (macro :Dynamic),
-                              expr: macro
-                              {
-                                var __typedThis = (__this : $absType); // we do this instead of typing __this in the parameter because of haxe.Rest edge case
-                                var returnValue:Dynamic = null;
-                                @:privateAccess ${Context.parse(callExprString, Context.currentPos())};
-                                @:privateAccess __interp.assignValue(__expr, __typedThis, true);
-                                return returnValue;
-                              }
-                            }),
-                          // dont generate warnings for this function
-                          meta: [
+                              name: '__interp',
+                              type: (macro :polymod.hscript._internal.backend.Interp)
+                            },
                             {
-                              pos: Context.currentPos(),
-                              params: [macro "-WAll"],
-                              name: ':haxe.warning'
+                              name: '__expr',
+                              type: (macro :polymod.hscript._internal.types.Expr)
+                            },
+                            {
+                              name: '__this',
+                              type: (macro :Dynamic)
                             }
-                          ]
-                        });
+                          ].concat(fieldArgs),
+                          ret: (macro :Dynamic),
+                          expr: macro
+                          {
+                            var __typedThis = (__this : $absType); // we do this instead of typing __this in the parameter because of haxe.Rest edge case
+                            var returnValue:Dynamic = null;
+                            @:privateAccess ${Context.parse(callExprString, Context.currentPos())};
+                            @:privateAccess __interp.assignValue(__expr, __typedThis, true);
+                            return returnValue;
+                          }
+                        }),
+                        // dont generate warnings for this function
+                        meta: [{
+                          pos: Context.currentPos(),
+                          params: [macro "-WAll"],
+                          name: ':haxe.warning'
+                        }]
+                      });
 
                     default:
                       throw 'Method is not a function?';
@@ -659,14 +661,13 @@ class PolymodScriptClassMacro
 
             if (fields.length == 0) continue;
 
-            Context.defineType(
-              {
-                pos: Context.currentPos(),
-                pack: ['polymod', 'hscript', '_internal', '_abstract'].concat(abstractType.pack),
-                name: '${abstractType.name}_PolymodImpl_', // we need to give them a different name, because else types with an empty package will not work
-                kind: TDClass(null, [], false, false, false),
-                fields: fields
-              }, 'polymod.hscript._internal.PolymodScriptClassMacro');
+            Context.defineType({
+              pos: Context.currentPos(),
+              pack: ['polymod', 'hscript', '_internal', '_abstract'].concat(abstractType.pack),
+              name: '${abstractType.name}_PolymodImpl_', // we need to give them a different name, because else types with an empty package will not work
+              kind: TDClass(null, [], false, false, false),
+              fields: fields
+            }, 'polymod.hscript._internal.macro.PolymodScriptClassMacro');
 
             count++;
           }
@@ -701,10 +702,14 @@ class PolymodScriptClassMacro
   {
     return switch (access)
     {
-      case AccNormal: 'default';
-      case AccNo: 'null';
-      case AccNever: 'never';
-      default: null;
+      case AccNormal:
+        'default';
+      case AccNo:
+        'null';
+      case AccNever:
+        'never';
+      default:
+        null;
     }
   }
   #end
@@ -761,11 +766,10 @@ class PolymodScriptClassMacro
           abstractPolymodImplType = cast Type.resolveClass(abstractPolymodImplPath);
         }
 
-        result.set(abstractPath,
-          {
-            cls: abstractImplType,
-            polymodCls: abstractPolymodImplType
-          });
+        result.set(abstractPath, {
+          cls: abstractImplType,
+          polymodCls: abstractPolymodImplType
+        });
       }
 
       return result;
@@ -874,6 +878,7 @@ class PolymodScriptClassMacro
   static var PACKAGE_NAME_INVALID = ~/[^.a-zA-Z0-9]/;
 
   // Fucked up workaround, volatile and could break at any moment.
+
   static function resolveClass(clsName:String):Class<Dynamic>
   {
     // Sanitize just in case someone tries to exploit this.

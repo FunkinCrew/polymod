@@ -1,4 +1,4 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.macro;
 
 #if macro
 import haxe.macro.Context;
@@ -66,48 +66,60 @@ class PolymodFinalMacro
     return _allNoUsingFields;
   }
 
-  public static inline function getFinals(fullPath:String):Array<String> {
+  public static inline function getFinals(fullPath:String):Array<String>
+  {
     return getAllFinals().get(fullPath) ?? [];
   }
 
-  public static inline function getFinalsOf(obj:Dynamic):Array<String> {
-    while (Std.isOfType(obj, PolymodScriptClass)) obj = obj.superClass;
+  public static inline function getFinalsOf(obj:Dynamic):Array<String>
+  {
+    while (Std.isOfType(obj, polymod.hscript._internal.types.PolymodScriptClass))
+      obj = obj.superClass;
 
     var typeName:String = polymod.util.Util.getTypeNameOf(obj);
     var result = getFinals(typeName);
     return result;
   }
 
-  public static inline function getPrivateProperties(fullPath:String):Array<String> {
+  public static inline function getPrivateProperties(fullPath:String):Array<String>
+  {
     return getAllPrivateProperties().get(fullPath) ?? [];
   }
 
-  public static inline function getPrivatePropertiesOf(obj:Dynamic):Array<String> {
-    while (Std.isOfType(obj, PolymodScriptClass)) obj = obj.superClass;
+  public static inline function getPrivatePropertiesOf(obj:Dynamic):Array<String>
+  {
+    while (Std.isOfType(obj, polymod.hscript._internal.types.PolymodScriptClass))
+      obj = obj.superClass;
 
     var typeName:String = polymod.util.Util.getTypeNameOf(obj);
     var result = getPrivateProperties(typeName);
     return result;
   }
 
-  public static inline function getPrivateFields(fullPath:String):Array<String> {
+  public static inline function getPrivateFields(fullPath:String):Array<String>
+  {
     return getAllPrivateFields().get(fullPath) ?? [];
   }
 
-  public static inline function getPrivateFieldsOf(obj:Dynamic):Array<String> {
-    while (Std.isOfType(obj, PolymodScriptClass)) obj = obj.superClass;
+  public static inline function getPrivateFieldsOf(obj:Dynamic):Array<String>
+  {
+    while (Std.isOfType(obj, polymod.hscript._internal.types.PolymodScriptClass))
+      obj = obj.superClass;
 
     var typeName:String = polymod.util.Util.getTypeNameOf(obj);
     var result = getPrivateFields(typeName);
     return result;
   }
 
-  public static inline function getNoUsingFields(fullPath:String):Array<String> {
+  public static inline function getNoUsingFields(fullPath:String):Array<String>
+  {
     return getAllNoUsingFields().get(fullPath) ?? [];
   }
 
-  public static inline function getNoUsingFieldsOf(obj:Dynamic):Array<String> {
-    while (Std.isOfType(obj, PolymodScriptClass)) obj = obj.superClass;
+  public static inline function getNoUsingFieldsOf(obj:Dynamic):Array<String>
+  {
+    while (Std.isOfType(obj, polymod.hscript._internal.types.PolymodScriptClass))
+      obj = obj.superClass;
 
     var typeName:String = polymod.util.Util.getTypeNameOf(obj);
     var result = getNoUsingFields(typeName);
@@ -119,7 +131,8 @@ class PolymodFinalMacro
 
   public static macro function locateAllFinals():Void
   {
-    Context.onAfterTyping((types) -> {
+    Context.onAfterTyping((types) ->
+    {
       if (calledBefore) return;
 
       var startTime:Float = Sys.time();
@@ -206,15 +219,12 @@ class PolymodFinalMacro
 
       var duration:Float = endTime - startTime;
 
-      Context.info('PolymodFinalMacro: '
-        + 'Detected ${allFinals.length} classes with final fields, '
-        + '${allClassFinals.length + allInterfacesFinals.length} final classes and interfaces, '
-        + '${allPrivateProperties.length} classes with (default,null) properties, '
-        #if POLYMOD_STRICT_SYNTAX
-        + '${allPrivateFields.length} classes with private variables '
-        #end
+      Context.info(
+        'PolymodFinalMacro: ' + 'Detected ${allFinals.length} classes with final fields, ' + '${allClassFinals.length + allInterfacesFinals.length} final classes and interfaces, ' + '${allPrivateProperties.length} classes with (default,null) properties, '
+        #if POLYMOD_STRICT_SYNTAX + '${allPrivateFields.length} classes with private variables ' #end
         + 'in ${duration} sec.',
-        Context.currentPos());
+        Context.currentPos()
+      );
 
       calledBefore = true;
     });
@@ -235,10 +245,8 @@ class PolymodFinalMacro
     var result:Array<ClassField> = [];
 
     // Add all fields and statics, excluding patch fields.
-    for (field in classType.fields.get())
-      if (!MacroUtil.isPatchField(field.name)) result.push(field);
-    for (field in classType.statics.get())
-      if (!MacroUtil.isPatchField(field.name)) result.push(field);
+    for (field in classType.fields.get()) if (!MacroUtil.isPatchField(field.name)) result.push(field);
+    for (field in classType.statics.get()) if (!MacroUtil.isPatchField(field.name)) result.push(field);
     result = result.concat(listAllFieldsOfClassType(classType.superClass?.t.get()));
 
     classCache.set(clsFullName, result);
@@ -310,8 +318,7 @@ class PolymodFinalMacro
       switch (field.kind)
       {
         case FMethod(_):
-          if (field.meta.has(':noUsing'))
-            result.push(field.name);
+          if (field.meta.has(':noUsing')) result.push(field.name);
         default:
       }
     }
@@ -430,7 +437,6 @@ class PolymodFinalMacro
     }
   }
 
-
   public static function fetchNoUsingFields():Map<String, Array<String>>
   {
     var metaData = fetchMetadata();
@@ -456,6 +462,7 @@ class PolymodFinalMacro
   }
 
   static var _metadata:Dynamic = null;
+
   static function fetchMetadata():Dynamic
   {
     if (_metadata != null) return _metadata;

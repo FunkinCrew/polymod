@@ -20,9 +20,11 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
-package polymod.hscript._internal;
+package polymod.hscript._internal.tools;
 
-import polymod.hscript._internal.Expr;
+import polymod.hscript._internal.backend.Parser;
+import polymod.hscript._internal.tools.Tools;
+import polymod.hscript._internal.types.Expr;
 
 /**
  * Utility class for converting HScript elements into human-readable `String` representations.
@@ -47,7 +49,9 @@ class Printer
     return new Printer().typeToString(e);
   }
 
-  public function new() {}
+  public function new()
+  {
+  }
 
   /**
    * Converts an HScript AST node into a human-readable `String` representation.
@@ -75,8 +79,7 @@ class Printer
     return buf.toString();
   }
 
-  inline function add<T>(s:T):Void
-    buf.add(s);
+  inline function add<T>(s:T):Void buf.add(s);
 
   function type(t:CType):Void
   {
@@ -106,12 +109,13 @@ class Printer
         type(t);
       case CTFun(args, ret) if (Lambda.exists(args, function(a) return a.match(CTNamed(_, _)))):
         add('(');
-        for (a in args)
-          switch a
-          {
-            case CTNamed(_, _): type(a);
-            default: type(CTNamed('_', a));
-          }
+        for (a in args) switch a
+        {
+          case CTNamed(_, _):
+            type(a);
+          default:
+            type(CTNamed('_', a));
+        }
         add(')->');
         type(ret);
       case CTFun(args, ret):
@@ -169,14 +173,7 @@ class Printer
         add(f);
       case CString(s):
         add('"');
-        add(s.split('"')
-          .join('\\"')
-          .split("\n")
-          .join("\\n")
-          .split("\r")
-          .join("\\r")
-          .split("\t")
-          .join("\\t"));
+        add(s.split('"').join('\\"').split("\n").join("\\n").split("\r").join("\\r").split("\t").join("\\t"));
         add('"');
     }
   }
@@ -495,7 +492,8 @@ class Printer
     if (m.length == 0) return output;
 
     // Order the modules by priority (see hscript.Expr.ModuleDecl).
-    m.sort(function(a:ModuleDecl, b:ModuleDecl) {
+    m.sort(function(a:ModuleDecl, b:ModuleDecl)
+    {
       var orderA:Int = Type.enumIndex(a);
       var orderB:Int = Type.enumIndex(b);
 
@@ -712,8 +710,8 @@ class Printer
       if (m.params != null)
       {
         output += "(";
-      for (i in 0...m.params.length)
-      {
+        for (i in 0...m.params.length)
+        {
           var param:Expr = m.params[i];
           output += this.exprToString(param);
           if (i < m.params.length - 1) output += ", ";
@@ -732,54 +730,97 @@ class Printer
    * @param includePosInfo Prepends the origin and line position number, only works if `hscriptPos` is defined.
    * @return String
    */
-  public static function errorToString(e:Expr.Error, includePosInfo:Bool = true):String
+  public static function errorToString(e:Error, includePosInfo:Bool = true):String
   {
     var message = switch (#if hscriptPos e.e #else e #end)
     {
-      case EInvalidChar(c): 'Invalid character: ${(StringTools.isEof(c) ? "EOF" : String.fromCharCode(c))}';
-      case EUnexpected(s): 'Unexpected token "$s".';
-      case EUnmatchedPattern(c): 'Unmatched pattern: "${Std.string(c)}"';
-      case EUnterminatedString: 'Unterminated string.';
-      case EUnterminatedComment: 'Unterminated comment.';
-      case EInvalidPreprocessor(str): 'Invalid preprocessor "$str".';
-      case EUnknownVariable(v): 'Unknown variable "$v".';
-      case EInvalidIterator(v): 'Invalid iterator "$v".';
-      case EInvalidOp(op): 'Invalid operator "$op".';
-      case EInvalidAccess(f): 'Invalid access to field "$f".';
-      case EPrivateField(f): 'Cannot access private field "$f".';
-      case EInvalidModule(m): 'Invalid module "$m".';
-      case EBlacklistedModule(m): 'Blacklisted module "$m".';
-      case EBlacklistedField(m): 'Blacklisted field "$m".';
-      case EInvalidArgCount(f, expected, given): 'Provided arguments are fewer than the required function parameters. Got $given, required $expected' + f;
-      case EExceedArgsCount(f, allowed, passed): 'Provided arguments exceeds the allowed function parameter count. Passed $passed, allowed $allowed' + f;
-      case EPurgedFunction(f): 'Invalid access to purged function "$f", did it throw an uncaught exception earlier?';
-      case ENullObjectReference(f): 'Null Object Reference: Cannot reference field "$f" of a null object.';
-      case EInvalidInStaticContext(v): 'Cannot access field "$v" from static context.';
-      case EInvalidScriptedFnAccess(f): 'Cannot access function "$f" of scripted class.';
-      case EInvalidScriptedVarGet(v): 'Cannot retrieve field "$v" of scripted class.';
-      case EInvalidScriptedVarSet(v): 'Cannot assign field "$v" of scripted class.';
-      case EInvalidFinalSet(f): 'Cannot assign final field "$f".';
-      case EInvalidPropGet(p): 'Cannot access property "$p" for reading.';
-      case EInvalidPropSet(p): 'Cannot access property "$p" for writing.';
-      case EPropVarNotReal(p): 'Cannot access property "$p" because it is not a real variable.';
-      case EClassSuperNotCalled: 'Super constructor not called.';
-      case EClassInvalidSuper: 'Unexpected "super" in class that does not extend anything.';
-      case EClassUnresolvedSuperclass(c, r): 'Unresolved superclass $c (reason: $r)';
+      case EInvalidChar(c):
+        'Invalid character: ${(StringTools.isEof(c) ? "EOF" : String.fromCharCode(c))}';
+      case EUnexpected(s):
+        'Unexpected token "$s".';
+      case EUnmatchedPattern(c):
+        'Unmatched pattern: "${Std.string(c)}"';
+      case EUnterminatedString:
+        'Unterminated string.';
+      case EUnterminatedComment:
+        'Unterminated comment.';
+      case EInvalidPreprocessor(str):
+        'Invalid preprocessor "$str".';
+      case EUnknownVariable(v):
+        'Unknown variable "$v".';
+      case EInvalidIterator(v):
+        'Invalid iterator "$v".';
+      case EInvalidOp(op):
+        'Invalid operator "$op".';
+      case EInvalidAccess(f):
+        'Invalid access to field "$f".';
+      case EPrivateField(f):
+        'Cannot access private field "$f".';
+      case EInvalidModule(m):
+        'Invalid module "$m".';
+      case EBlacklistedModule(m):
+        'Blacklisted module "$m".';
+      case EBlacklistedField(m):
+        'Blacklisted field "$m".';
+      case EInvalidArgCount(f, expected, given):
+        'Provided arguments are fewer than the required function parameters. Got $given, required $expected' + f;
+      case EExceedArgsCount(f, allowed, passed):
+        'Provided arguments exceeds the allowed function parameter count. Passed $passed, allowed $allowed' + f;
+      case EPurgedFunction(f):
+        'Invalid access to purged function "$f", did it throw an uncaught exception earlier?';
+      case ENullObjectReference(f):
+        'Null Object Reference: Cannot reference field "$f" of a null object.';
+      case EInvalidInStaticContext(v):
+        'Cannot access field "$v" from static context.';
+      case EInvalidScriptedFnAccess(f):
+        'Cannot access function "$f" of scripted class.';
+      case EInvalidScriptedVarGet(v):
+        'Cannot retrieve field "$v" of scripted class.';
+      case EInvalidScriptedVarSet(v):
+        'Cannot assign field "$v" of scripted class.';
+      case EInvalidFinalSet(f):
+        'Cannot assign final field "$f".';
+      case EInvalidPropGet(p):
+        'Cannot access property "$p" for reading.';
+      case EInvalidPropSet(p):
+        'Cannot access property "$p" for writing.';
+      case EPropVarNotReal(p):
+        'Cannot access property "$p" because it is not a real variable.';
+      case EClassSuperNotCalled:
+        'Super constructor not called.';
+      case EClassInvalidSuper:
+        'Unexpected "super" in class that does not extend anything.';
+      case EClassUnresolvedSuperclass(c, r):
+        'Unresolved superclass $c (reason: $r)';
       // TODO: Do we need to distinguish these?
-      case EScriptCallThrow(v): 'Script threw an exception:\n$v';
-      case EScriptThrow(v): 'User script threw an exception:\n$v';
-      case EInvalidAccessorCombination(accessors): 'Invalid modifier combination: ${accessors.join(' + ')}';
-      case EPrivateConstructor(funcName): 'Cannot access private constructor of "$funcName"';
-      case EMultipleBoundVariable(v): 'Variable "$v" is bound multiple times';
-      case EDuplicateAccessModifier(access): 'Duplicate access modifier "$access"';
-      case EInvalidInterfaceAccessor(access): 'Interface fields cannot have "$access" modifier';
-      case EConflictingAccessModifier(access): 'Conflicting access modifier "$access"';
-      case EInvalidVariableAccessor(access): 'Invalid modifier: "$access" on variable';
-      case EInvalidStaticLocalInit(name, reason): 'Cannot initialize static variable "${name}": $reason';
-      case EInvalidConstructorCall(clsName): 'Invalid constructor call, use "new ${clsName}()" instead';
-      case EUnexpectedKeyword(keyword, type): 'Keyword ${keyword} cannot be used as ${type} name';
-      case EInvalidTypeName(type): '${type} name should start with an uppercase letter';
-      case ECustom(msg): msg;
+      case EScriptCallThrow(v):
+        'Script threw an exception:\n$v';
+      case EScriptThrow(v):
+        'User script threw an exception:\n$v';
+      case EInvalidAccessorCombination(accessors):
+        'Invalid modifier combination: ${accessors.join(' + ')}';
+      case EPrivateConstructor(funcName):
+        'Cannot access private constructor of "$funcName"';
+      case EMultipleBoundVariable(v):
+        'Variable "$v" is bound multiple times';
+      case EDuplicateAccessModifier(access):
+        'Duplicate access modifier "$access"';
+      case EInvalidInterfaceAccessor(access):
+        'Interface fields cannot have "$access" modifier';
+      case EConflictingAccessModifier(access):
+        'Conflicting access modifier "$access"';
+      case EInvalidVariableAccessor(access):
+        'Invalid modifier: "$access" on variable';
+      case EInvalidStaticLocalInit(name, reason):
+        'Cannot initialize static variable "${name}": $reason';
+      case EInvalidConstructorCall(clsName):
+        'Invalid constructor call, use "new ${clsName}()" instead';
+      case EUnexpectedKeyword(keyword, type):
+        'Keyword ${keyword} cannot be used as ${type} name';
+      case EInvalidTypeName(type):
+        '${type} name should start with an uppercase letter';
+      case ECustom(msg):
+        msg;
     };
     #if hscriptPos
     if (includePosInfo) message = e.origin + ":" + e.line + ": " + message;
@@ -819,7 +860,8 @@ class Printer
                 'both $error1, and $error2';
               case '||':
                 'either $error1", or $error2';
-              default: '(unknown comparison operator)';
+              default:
+                '(unknown comparison operator)';
             }
           default:
             var val1 = parser.evalPreproValue(e1);
@@ -839,7 +881,8 @@ class Printer
                 '"$val1" to equal "$val2"';
               case '!=':
                 '"$val1" to not equal "$val2"';
-              default: '(unknown comparison operator)';
+              default:
+                '(unknown comparison operator)';
             }
         }
       default:

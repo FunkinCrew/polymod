@@ -1,4 +1,4 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.macro;
 
 import haxe.macro.Context;
 import haxe.macro.Expr;
@@ -87,18 +87,17 @@ class HScriptableMacro
             var hscriptParams:HScriptParams = getFunctionHScriptParams(scriptable_meta.params, classParams);
 
             // Also the direct function arguments
-            for (arg in func.args)
-              variable_names.push(arg.name);
+            for (arg in func.args) variable_names.push(arg.name);
 
             // Also the variables specified by the class and its parents
-            for (v in hscriptParams.context)
-              variable_names.push(v);
+            for (v in hscriptParams.context) variable_names.push(v);
 
             // Now prepend the code to execute the hscript to the
             // function body. Store it in a variable called script_result.
             // If the return type is specified Void, don't return
             // anything. Otherwise, return the script_result.
-            var setters:Array<Expr> = variable_names.map(function(name) {
+            var setters:Array<Expr> = variable_names.map(function(name)
+            {
               return macro script.set($v{name}, $i{name});
             });
 
@@ -106,7 +105,11 @@ class HScriptableMacro
             // Defaults to `return script_result` unless you return in your function body.
             var return_expr = switch func.ret
             {
-              case TPath({name: 'Void', pack: [], params: []}):
+              case TPath({
+                name: 'Void',
+                pack: [],
+                params: []
+              }):
                 // Function signature says Void, don't return anything
                 macro null;
               default:
@@ -193,7 +196,8 @@ class HScriptableMacro
 
                     if ($v{hscriptCancellable})
                     {
-                      script.set('cancel', function() {
+                      script.set('cancel', function()
+                      {
                         polymod.Polymod.debug('Scripted function called cancel()');
                         wasCancelled = true;
                       });
@@ -266,7 +270,8 @@ class HScriptableMacro
     return fields;
   }
 
-  static function parseParamObjectFields(paramFields:Array<ObjectField>, result:HScriptParams)
+  static function parseParamObjectFields(paramFields:Array<ObjectField>,
+    result:HScriptParams)
   {
     for (paramField in paramFields)
     {
@@ -411,7 +416,8 @@ class HScriptableMacro
           parseParamObjectFields(paramFields, result);
         case EConst(CIdent(name)):
           // Legacy support. Allow passing context as a set of parameters.
-          result.mergeContext(params.map(function(p) {
+          result.mergeContext(params.map(function(p)
+          {
             switch (p.expr)
             {
               case EConst(CIdent(name)):

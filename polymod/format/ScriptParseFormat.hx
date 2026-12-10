@@ -1,9 +1,9 @@
 package polymod.format;
 
 import polymod.format.ParseRules;
-import polymod.hscript._internal.Expr;
-import polymod.hscript._internal.Parser;
-import polymod.hscript._internal.Printer;
+import polymod.hscript._internal.types.Expr;
+import polymod.hscript._internal.backend.Parser;
+import polymod.hscript._internal.tools.Printer;
 
 using Lambda;
 
@@ -155,8 +155,10 @@ class ScriptParseFormat implements BaseParseFormat
                 // If the insert field doesn't have the index field, do nothing.
                 if ((meta.params?.length ?? 0) == 0)
                 {
-                  Polymod.warning(ASSET_MERGE_FAILED,
-                  'The insert metadata from the field ${fld.name} of the merge class ${c1.name} has no parameters. Skipping.');
+                  Polymod.warning(
+                    ASSET_MERGE_FAILED,
+                    'The insert metadata from the field ${fld.name} of the merge class ${c1.name} has no parameters. Skipping.'
+                  );
                   continue;
                 }
 
@@ -165,10 +167,13 @@ class ScriptParseFormat implements BaseParseFormat
                   case EConst(c):
                     switch (c)
                     {
-                      case CInt(v): v;
-                      default: 0;
+                      case CInt(v):
+                        v;
+                      default:
+                        0;
                     }
-                  default: 0;
+                  default:
+                    0;
                 }
 
                 switch (fld.kind)
@@ -403,4 +408,3 @@ class ScriptParseFormat implements BaseParseFormat
     return output;
   }
 }
-
