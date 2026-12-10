@@ -1,7 +1,7 @@
 import haxe.io.Bytes;
 import polymod.hscript.ScriptRunner;
 import polymod.hscript.ScriptRunner.Script;
-import polymod.hscript._internal.Expr.Error;
+import polymod.hscript._internal.types.Expr.Error;
 import polymod.Polymod;
 import polymod.fs.MemoryFileSystem;
 import tests.ScriptedStage;
@@ -112,12 +112,13 @@ class TestMain
     ScriptRunner.clearScripts();
     var loadCount:Int = 0;
     var assetExists:Bool = true;
-    var assetHandler =
-    {
-      exists: function(path:String, library:Dynamic):Bool {
+    var assetHandler = {
+      exists: function(path:String, library:Dynamic):Bool
+      {
         return assetExists;
       },
-      getText: function(path:String):String {
+      getText: function(path:String):String
+      {
         loadCount++;
         return "40 + 2";
       }
@@ -154,9 +155,14 @@ class TestMain
     Polymod.addDefaultUsing(tests.ArrayTools);
     Polymod.addDefaultUsing(tests.MapTools);
 
-    var fileSystem = new MemoryFileSystem({modRoot: "mods"});
-    addModFile(fileSystem, "mods/script-tests/_polymod_meta.json",
-      '{"title":"Script tests","description":"HScriptedClass test fixtures","author":"Polymod","api_version":"0.1.0","mod_version":"1.0.0"}');
+    var fileSystem = new MemoryFileSystem({
+      modRoot: "mods"
+    });
+    addModFile(
+      fileSystem,
+      "mods/script-tests/_polymod_meta.json",
+      '{"title":"Script tests","description":"HScriptedClass test fixtures","author":"Polymod","api_version":"0.1.0","mod_version":"1.0.0"}'
+    );
     addModFile(fileSystem, "mods/script-tests/_polymod_icon.png", "");
     addFixture(fileSystem, "mods/script-tests/data/BasicStage.hxc", "BasicStage.hxc");
     addFixture(fileSystem, "mods/script-tests/data/AdvancedStage.hxc", "AdvancedStage.hxc");
@@ -172,7 +178,8 @@ class TestMain
       customFilesystem: fileSystem,
       useScriptedClasses: false,
       skipDependencyChecks: true,
-      errorCallback: function(error) {
+      errorCallback: function(error)
+      {
         if (error.severity == ERROR) polymodErrors.push(error.message);
       }
     });
