@@ -5,7 +5,6 @@ import polymod.hscript._internal.cppia.PolymodCppiaScanner;
 import polymod.hscript._internal.cppia.PolymodCppiaScanner.CppiaScan;
 import polymod.hscript._internal.types.PolymodAbstractScriptClass;
 import polymod.hscript._internal.types.PolymodScriptClass;
-import polymod.hscript._internal.types.reference.PolymodCppiaClassReference;
 import polymod.hscript._internal.types.reference.PolymodStaticClassReference;
 
 /**
