@@ -1,4 +1,4 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.macro;
 
 #if macro
 import haxe.macro.Compiler;
@@ -83,67 +83,67 @@ class PolymodBaseClassMacro
       case 'hasField':
         fld.access?.remove(AInline);
         f.expr = macro @:pos(f.expr.pos)
-        {
-          if (o == null) return false;
-
-          var ascChecks:Array<Dynamic> = [o, o._asc];
-          for (asc in ascChecks)
           {
-            if (asc == null || !Std.isOfType(asc, polymod.hscript._internal.PolymodScriptClass)) continue;
-            if (polymod.hscript.PolymodScriptBridge.fieldExists(asc, field, true)) return true;
-          }
+            if (o == null) return false;
 
-          ${f.expr}
-        };
+            var ascChecks:Array<Dynamic> = [o, o._asc];
+            for (asc in ascChecks)
+            {
+              if (asc == null || !Std.isOfType(asc, polymod.hscript._internal.types.PolymodScriptClass)) continue;
+              if (polymod.hscript.PolymodScriptBridge.fieldExists(asc, field, true)) return true;
+            }
+
+            ${f.expr}
+          };
 
       case 'field' | 'getProperty':
         fld.access?.remove(AInline);
         f.expr = macro @:pos(f.expr.pos)
-        {
-          if (o == null) return null;
-
-          var ascChecks:Array<Dynamic> = [o, o._asc];
-          var skipAscFrom:Null<Array<String>> = o._skipAscFrom;
-          if (skipAscFrom == null || !skipAscFrom.contains(field))
           {
-            for (asc in ascChecks)
+            if (o == null) return null;
+
+            var ascChecks:Array<Dynamic> = [o, o._asc];
+            var skipAscFrom:Null<Array<String>> = o._skipAscFrom;
+            if (skipAscFrom == null || !skipAscFrom.contains(field))
             {
-              if (asc == null || !Std.isOfType(asc, polymod.hscript._internal.PolymodScriptClass)) continue;
-              if (polymod.hscript.PolymodScriptBridge.fieldExists(asc, field, true))
+              for (asc in ascChecks)
               {
-                asc.inBypassAccessor = ($v{fld.name} == 'field');
-                return polymod.hscript.PolymodScriptBridge.fieldRead(asc, field, true);
+                if (asc == null || !Std.isOfType(asc, polymod.hscript._internal.types.PolymodScriptClass)) continue;
+                if (polymod.hscript.PolymodScriptBridge.fieldExists(asc, field, true))
+                {
+                  asc.inBypassAccessor = ($v{fld.name} == 'field');
+                  return polymod.hscript.PolymodScriptBridge.fieldRead(asc, field, true);
+                }
               }
             }
-          }
 
-          ${f.expr}
-        };
+            ${f.expr}
+          };
 
       case 'setField' | 'setProperty':
         fld.access?.remove(AInline);
         f.expr = macro @:pos(f.expr.pos)
-        {
-          if (o == null) return;
-
-          var ascChecks:Array<Dynamic> = [o, o._asc];
-          var skipAscFrom:Null<Array<String>> = o._skipAscFrom;
-          if (skipAscFrom == null || !skipAscFrom.contains(field))
           {
-            for (asc in ascChecks)
+            if (o == null) return;
+
+            var ascChecks:Array<Dynamic> = [o, o._asc];
+            var skipAscFrom:Null<Array<String>> = o._skipAscFrom;
+            if (skipAscFrom == null || !skipAscFrom.contains(field))
             {
-              if (asc == null || !Std.isOfType(asc, polymod.hscript._internal.PolymodScriptClass)) continue;
-              if (polymod.hscript.PolymodScriptBridge.fieldExists(asc, field, true))
+              for (asc in ascChecks)
               {
-                asc.inBypassAccessor = ($v{fld.name} == 'setField');
-                polymod.hscript.PolymodScriptBridge.fieldWrite(asc, field, value, true);
-                return;
+                if (asc == null || !Std.isOfType(asc, polymod.hscript._internal.types.PolymodScriptClass)) continue;
+                if (polymod.hscript.PolymodScriptBridge.fieldExists(asc, field, true))
+                {
+                  asc.inBypassAccessor = ($v{fld.name} == 'setField');
+                  polymod.hscript.PolymodScriptBridge.fieldWrite(asc, field, value, true);
+                  return;
+                }
               }
             }
-          }
 
-          ${f.expr}
-        };
+            ${f.expr}
+          };
     }
   }
 
@@ -381,7 +381,9 @@ class PolymodBaseClassMacro
           f.expr = macro @:pos(f.expr.pos)
             {
               var scriptCls:Dynamic = (_asc == null) ? null : polymod.hscript.PolymodScriptBridge.findOverride(_asc, _skipAscFrom, $v{fields[i].name});
-              if (scriptCls != null) $scriptCallExpr else ${f.expr}
+              if (scriptCls != null) $scriptCallExpr
+              else
+                ${f.expr}
             };
 
         default:
@@ -430,7 +432,7 @@ class PolymodBaseClassMacro
           pos: buildPos
         }
       ],
-      kind: FieldType.FVar(useBridge() ? (macro :Null<Dynamic>) : (macro :Null<polymod.hscript._internal.PolymodAbstractScriptClass>)),
+      kind: FieldType.FVar(useBridge() ? (macro :Null<Dynamic>) : (macro :Null<polymod.hscript._internal.types.PolymodAbstractScriptClass>)),
       pos: buildPos,
     };
 
@@ -444,13 +446,13 @@ class PolymodBaseClassMacro
         args: [],
         ret: macro :Null<String>,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.getScriptClassName(_asc);
-        }) : (macro
-        {
-          @:nullSafety(Off)
-          return _asc == null ? null : _asc.fullyQualifiedName;
-        }),
+          {
+            return polymod.hscript.PolymodScriptBridge.getScriptClassName(_asc);
+          }) : (macro
+          {
+            @:nullSafety(Off)
+            return _asc == null ? null : _asc.fullyQualifiedName;
+          }),
       }),
     };
 
@@ -485,12 +487,12 @@ class PolymodBaseClassMacro
         }],
         ret: macro :Dynamic,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.fieldRead(_asc, varName);
-        }) : (macro
-        {
-          return _asc?.fieldRead(varName);
-        }),
+          {
+            return polymod.hscript.PolymodScriptBridge.fieldRead(_asc, varName);
+          }) : (macro
+          {
+            return _asc?.fieldRead(varName);
+          }),
       }),
     };
 
@@ -514,12 +516,12 @@ class PolymodBaseClassMacro
         ],
         ret: macro :Dynamic,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.fieldWrite(_asc, varName, varValue);
-        }) : (macro
-        {
-          return _asc?.fieldWrite(varName, varValue);
-        }),
+          {
+            return polymod.hscript.PolymodScriptBridge.fieldWrite(_asc, varName, varValue);
+          }) : (macro
+          {
+            return _asc?.fieldWrite(varName, varValue);
+          }),
       })
     };
 
@@ -536,12 +538,12 @@ class PolymodBaseClassMacro
         }],
         ret: macro :Bool,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.fieldExists(_asc, fieldName);
-        }) : (macro
-        {
-          return _asc?.fieldExists(fieldName) ?? false;
-        }),
+          {
+            return polymod.hscript.PolymodScriptBridge.fieldExists(_asc, fieldName);
+          }) : (macro
+          {
+            return _asc?.fieldExists(fieldName) ?? false;
+          }),
       }),
     };
 
@@ -565,12 +567,12 @@ class PolymodBaseClassMacro
         ],
         ret: macro :Dynamic,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.callFunction(_asc, funcName, funcArgs ?? []);
-        }) : (macro
-        {
-          return _asc?.callFunction(funcName, funcArgs ?? []);
-        }),
+          {
+            return polymod.hscript.PolymodScriptBridge.callFunction(_asc, funcName, funcArgs ?? []);
+          }) : (macro
+          {
+            return _asc?.callFunction(funcName, funcArgs ?? []);
+          }),
       }),
     };
 
@@ -676,12 +678,12 @@ class PolymodBaseClassMacro
         args: [],
         ret: macro :Array<String>,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.listExtending($v{underlyingClass});
-        }) : (macro
-        {
-          return polymod.hscript._internal.PolymodScriptClass.listScriptClassesExtending($v{underlyingClass});
-        }),
+          {
+            return polymod.hscript.PolymodScriptBridge.listExtending($v{underlyingClass});
+          }) : (macro
+          {
+            return polymod.hscript._internal.types.PolymodScriptClass.listScriptClassesExtending($v{underlyingClass});
+          }),
       }),
     };
 
@@ -732,12 +734,12 @@ class PolymodBaseClassMacro
         ],
         ret: macro :Dynamic,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.staticGet(clsName, fieldName);
-        }) : (macro
-        {
-          return polymod.hscript._internal.PolymodScriptClass.getScriptClassStaticField(clsName, fieldName);
-        })
+          {
+            return polymod.hscript.PolymodScriptBridge.staticGet(clsName, fieldName);
+          }) : (macro
+          {
+            return polymod.hscript._internal.types.PolymodScriptClass.getScriptClassStaticField(clsName, fieldName);
+          })
       })
     };
 
@@ -765,12 +767,12 @@ class PolymodBaseClassMacro
         ],
         ret: macro :Dynamic,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.staticSet(clsName, fieldName, fieldValue);
-        }) : (macro
-        {
-          return polymod.hscript._internal.PolymodScriptClass.setScriptClassStaticField(clsName, fieldName, fieldValue);
-        })
+          {
+            return polymod.hscript.PolymodScriptBridge.staticSet(clsName, fieldName, fieldValue);
+          }) : (macro
+          {
+            return polymod.hscript._internal.types.PolymodScriptClass.setScriptClassStaticField(clsName, fieldName, fieldValue);
+          })
       })
     };
 
@@ -793,12 +795,12 @@ class PolymodBaseClassMacro
         ],
         ret: macro :Bool,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.staticHas(clsName, fieldName);
-        }) : (macro
-        {
-          return polymod.hscript._internal.PolymodScriptClass.hasScriptClassStaticField(clsName, fieldName);
-        }),
+          {
+            return polymod.hscript.PolymodScriptBridge.staticHas(clsName, fieldName);
+          }) : (macro
+          {
+            return polymod.hscript._internal.types.PolymodScriptClass.hasScriptClassStaticField(clsName, fieldName);
+          }),
       }),
     };
 
@@ -821,12 +823,12 @@ class PolymodBaseClassMacro
         ],
         ret: macro :Bool,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.staticHasFunc(clsName, fieldName);
-        }) : (macro
-        {
-          return polymod.hscript._internal.PolymodScriptClass.hasScriptClassStaticFunction(clsName, fieldName);
-        }),
+          {
+            return polymod.hscript.PolymodScriptBridge.staticHasFunc(clsName, fieldName);
+          }) : (macro
+          {
+            return polymod.hscript._internal.types.PolymodScriptClass.hasScriptClassStaticFunction(clsName, fieldName);
+          }),
       }),
     };
 
@@ -854,12 +856,12 @@ class PolymodBaseClassMacro
         ],
         ret: macro :Null<Dynamic>,
         expr: useBridge() ? (macro
-        {
-          return polymod.hscript.PolymodScriptBridge.staticCall(clsName, funcName, funcArgs ?? []);
-        }) : (macro
-        {
-          return polymod.hscript._internal.PolymodScriptClass.callScriptClassStaticFunction(clsName, funcName, funcArgs ?? []);
-        })
+          {
+            return polymod.hscript.PolymodScriptBridge.staticCall(clsName, funcName, funcArgs ?? []);
+          }) : (macro
+          {
+            return polymod.hscript._internal.types.PolymodScriptClass.callScriptClassStaticFunction(clsName, funcName, funcArgs ?? []);
+          })
       })
     };
 

@@ -1,4 +1,4 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.cppia;
 
 /**
  * What reading a compiled script turned up.
@@ -57,7 +57,9 @@ class CppiaScan
    */
   public var unknownTokens:Array<String> = [];
 
-  public function new() {}
+  public function new()
+  {
+  }
 }
 
 /**
@@ -78,30 +80,122 @@ class PolymodCppiaScanner
     'FENUM' => true,
     'CREATEENUM' => true
   ];
-
   static final BODY_TOKENS:Map<String, Bool> = [
-    'FUNCTION' => true, 'VAR' => true, 'TOINTERFACE' => true, 'TODYNARRAY' => true,
-    'TODATAARRAY' => true, 'TOINTERFACEARRAY' => true, 'FUN' => true, 'CAST' => true,
-    'BLOCK' => true, 'BREAK' => true, 'CONTINUE' => true, 'ISNULL' => true, 'NOTNULL' => true,
-    'SET' => true, 'CALL' => true, 'CALLGLOBAL' => true, 'CALLSTATIC' => true,
-    'CALLMEMBER' => true, 'CALLSUPER' => true, 'CALLTHIS' => true, 'CALLSUPERNEW' => true,
-    'CREATEENUM' => true, 'ADEF' => true, 'IF' => true, 'IFELSE' => true, 'FNAME' => true,
-    'FSTATIC' => true, 'FTHISINST' => true, 'FLINK' => true, 'FTHISNAME' => true, 'FENUM' => true,
-    'THROW' => true, 'ARRAYI' => true, '++' => true, '+++' => true, '--' => true, '---' => true,
-    'NEG' => true, '~' => true, '!' => true, 'TVARS' => true, 'VARDECL' => true,
-    'VARDECLI' => true, 'NEW' => true, 'RETURN' => true, 'RETVAL' => true, 'POSINFO' => true,
-    'OBJDEF' => true, 'CLASSOF' => true, 'WHILE' => true, 'FOR' => true, 'ENUMI' => true,
-    'SWITCH' => true, 'TRY' => true, 'IMPLDYNAMIC' => true, 'i' => true, 'f' => true,
-    's' => true, 'false' => true, 'true' => true, 'NULL' => true, 'THIS' => true,
-    'SUPER' => true, 'CASTINT' => true, 'CASTBOOL' => true, 'INTERFACE' => true, 'CLASS' => true,
-    'N' => true, 'n' => true, 'R' => true, 'C' => true, 'ENUM' => true, 'INLINE' => true,
-    'MAIN' => true, 'NOMAIN' => true, 'RESOURCES' => true, 'RESO' => true, 'NOCAST' => true,
-    'V' => true, '+' => true, '*' => true, '/' => true, '-' => true, '=' => true, '==' => true,
-    '!=' => true, '>=' => true, '<=' => true, '>' => true, '<' => true, '&' => true, '|' => true,
-    '^' => true, '&&' => true, '||' => true, '>>' => true, '>>>' => true, '<<' => true,
-    '%' => true, '...' => true, '=>' => true, '+=' => true, '*=' => true, '/=' => true,
-    '-=' => true, '&=' => true, '|=' => true, '^=' => true, '&&=' => true, '||=' => true,
-    '>>=' => true, '>>>=' => true, '<<=' => true, '%=' => true, 'TCAST' => true
+    'FUNCTION' => true,
+    'VAR' => true,
+    'TOINTERFACE' => true,
+    'TODYNARRAY' => true,
+    'TODATAARRAY' => true,
+    'TOINTERFACEARRAY' => true,
+    'FUN' => true,
+    'CAST' => true,
+    'BLOCK' => true,
+    'BREAK' => true,
+    'CONTINUE' => true,
+    'ISNULL' => true,
+    'NOTNULL' => true,
+    'SET' => true,
+    'CALL' => true,
+    'CALLGLOBAL' => true,
+    'CALLSTATIC' => true,
+    'CALLMEMBER' => true,
+    'CALLSUPER' => true,
+    'CALLTHIS' => true,
+    'CALLSUPERNEW' => true,
+    'CREATEENUM' => true,
+    'ADEF' => true,
+    'IF' => true,
+    'IFELSE' => true,
+    'FNAME' => true,
+    'FSTATIC' => true,
+    'FTHISINST' => true,
+    'FLINK' => true,
+    'FTHISNAME' => true,
+    'FENUM' => true,
+    'THROW' => true,
+    'ARRAYI' => true,
+    '++' => true,
+    '+++' => true,
+    '--' => true,
+    '---' => true,
+    'NEG' => true,
+    '~' => true,
+    '!' => true,
+    'TVARS' => true,
+    'VARDECL' => true,
+    'VARDECLI' => true,
+    'NEW' => true,
+    'RETURN' => true,
+    'RETVAL' => true,
+    'POSINFO' => true,
+    'OBJDEF' => true,
+    'CLASSOF' => true,
+    'WHILE' => true,
+    'FOR' => true,
+    'ENUMI' => true,
+    'SWITCH' => true,
+    'TRY' => true,
+    'IMPLDYNAMIC' => true,
+    'i' => true,
+    'f' => true,
+    's' => true,
+    'false' => true,
+    'true' => true,
+    'NULL' => true,
+    'THIS' => true,
+    'SUPER' => true,
+    'CASTINT' => true,
+    'CASTBOOL' => true,
+    'INTERFACE' => true,
+    'CLASS' => true,
+    'N' => true,
+    'n' => true,
+    'R' => true,
+    'C' => true,
+    'ENUM' => true,
+    'INLINE' => true,
+    'MAIN' => true,
+    'NOMAIN' => true,
+    'RESOURCES' => true,
+    'RESO' => true,
+    'NOCAST' => true,
+    'V' => true,
+    '+' => true,
+    '*' => true,
+    '/' => true,
+    '-' => true,
+    '=' => true,
+    '==' => true,
+    '!=' => true,
+    '>=' => true,
+    '<=' => true,
+    '>' => true,
+    '<' => true,
+    '&' => true,
+    '|' => true,
+    '^' => true,
+    '&&' => true,
+    '||' => true,
+    '>>' => true,
+    '>>>' => true,
+    '<<' => true,
+    '%' => true,
+    '...' => true,
+    '=>' => true,
+    '+=' => true,
+    '*=' => true,
+    '/=' => true,
+    '-=' => true,
+    '&=' => true,
+    '|=' => true,
+    '^=' => true,
+    '&&=' => true,
+    '||=' => true,
+    '>>=' => true,
+    '>>>=' => true,
+    '<<=' => true,
+    '%=' => true,
+    'TCAST' => true
   ];
 
   /**
@@ -120,7 +214,9 @@ class PolymodCppiaScanner
    * @param wantGlobals Whether to also record calls to hxcpp builtins.
    * @throws String if the file is not a cppia we can read.
    */
-  public static function scan(data:haxe.io.Bytes, ?wantedFields:Map<String, Bool>, wantGlobals:Bool = false):CppiaScan
+  public static function scan(data:haxe.io.Bytes,
+    ?wantedFields:Map<String, Bool>,
+    wantGlobals:Bool = false):CppiaScan
   {
     if (data == null || data.length == 0) throw 'empty file';
 
@@ -317,7 +413,6 @@ class PolymodCppiaScanner
 private class CppiaHeaderReader
 {
   final data:haxe.io.Bytes;
-
   var pos:Int = 0;
 
   public function new(data:haxe.io.Bytes)

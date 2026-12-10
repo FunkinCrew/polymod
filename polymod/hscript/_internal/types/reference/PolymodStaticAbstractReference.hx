@@ -1,5 +1,9 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.types.reference;
 
+import polymod.hscript._internal.backend.Interp;
+import polymod.hscript._internal.types.Expr;
+import polymod.hscript._internal.types.PolymodAbstractScriptClass;
+import polymod.hscript._internal.types.PolymodScriptClass;
 
 using StringTools;
 
@@ -28,7 +32,9 @@ class PolymodStaticAbstractReference
    */
   public var polymodImpl:Null<Class<Dynamic>>;
 
-  public function new(absName:String, absImpl:Null<Class<Dynamic>>, polymodImpl:Null<Class<Dynamic>>)
+  public function new(absName:String,
+    absImpl:Null<Class<Dynamic>>,
+    polymodImpl:Null<Class<Dynamic>>)
   {
     this.absName = absName;
     this.absImpl = absImpl;
