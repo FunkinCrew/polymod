@@ -1475,7 +1475,17 @@ class PolymodScriptClass
   public var superClass:Dynamic = null;
   public var topASC(default, null):Null<PolymodAbstractScriptClass>;
 
+  /**
+   * Whether we are currently inside a `@:bypassAccessor` metadata context,
+   * skipping getters/setters for variables.
+   */
   public var inBypassAccessor:Bool = false;
+
+  /**
+   * Whether the current access originates from the class itself, allowing
+   * access to super fields with a null setter within the same class context.
+   */
+  public var calledFromClass:Bool = false;
 
   /**
    * whether only the scripted fields should be taken into account.

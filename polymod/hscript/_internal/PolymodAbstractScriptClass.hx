@@ -185,6 +185,9 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
     var bypassAccessor = this.inBypassAccessor;
     this.inBypassAccessor = false;
 
+    var fromClass = this.calledFromClass;
+    this.calledFromClass = false;
+
     var onlyInScripts:Bool = this.scriptOnly;
     this.scriptOnly = false;
 
@@ -220,7 +223,9 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
             }
           }
 
-        case "never" | "null":
+        case "never":
+          return this._interp.error(EInvalidPropSet(name));
+        case "null" if (!fromClass):
           return this._interp.error(EInvalidPropSet(name));
       }
 
@@ -252,6 +257,7 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
       try
       {
         superScriptClass.inBypassAccessor = bypassAccessor;
+        superScriptClass.calledFromClass = fromClass;
         superScriptClass.scriptOnly = onlyInScripts;
         return superScriptClass.fieldWrite(name, value);
       }
@@ -269,7 +275,7 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
       }
       
       try {
-        if (!onlyInScripts && setClassObjectField(this.superClass, name, value, bypassAccessor))
+        if (!onlyInScripts && setClassObjectField(this.superClass, name, value, bypassAccessor, fromClass))
         {
           return value;
         }
@@ -347,9 +353,10 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
    * @param field The name of the field to modify.
    * @param value The value to assign to the field.
    * @param bypassAccessor Whether to bypass the set function if it exists.
+   * @param calledFromClass Whether the call originates from the class itself, allowing writes to null-setter super fields.
    * @return `true` for success.
    */
-  public static function setClassObjectField(o:Dynamic, field:String, value:Dynamic, bypassAccessor:Bool = false):Bool
+  public static function setClassObjectField(o:Dynamic, field:String, value:Dynamic, bypassAccessor:Bool = false, calledFromClass:Bool = false):Bool
   {
     if (Util.getTypeNameOf(o) == "Object") {
       Reflect.setProperty(o, field, value);
@@ -363,7 +370,7 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
     }
 
     var privates = PolymodFinalMacro.getPrivatePropertiesOf(o);
-    if (privates.contains(field))
+    if (privates.contains(field) && !calledFromClass)
     {
       throw 'Cannot set private field $field';
     }
