@@ -111,6 +111,8 @@ class Interp
 
   static var _scriptPersistentFields:SafeMap<Map<String, Dynamic>> = new SafeMap<Map<String, Dynamic>>();
 
+  static var _staticFieldsListCache:SafeMap<Array<String>> = new SafeMap<Array<String>>();
+
   static var _staticFieldDeclCache:SafeMap<FieldDecl> = new SafeMap<FieldDecl>();
 
   static var _classDeclUsingCache:SafeMap<Map<String, PolymodScriptClass.StaticExtensionDispatcher>> = new SafeMap<Map<String, PolymodScriptClass.StaticExtensionDispatcher>>();
@@ -1102,6 +1104,7 @@ class Interp
 
     // Clear the script class descriptors.
     _scriptClassDescriptors.clear();
+    _staticFieldsListCache.clear();
     _staticFieldDeclCache.clear();
     scriptClassOrigins.clear();
     registryStamp++;
@@ -6157,6 +6160,43 @@ class Interp
     }
 
     return false;
+  }
+
+  public function getScriptClassStaticFields(clsName:String):Array<String>
+  {
+    if (_staticFieldsListCache.exists(clsName))
+    {
+      return _staticFieldsListCache.get(clsName).copy();
+    }
+
+    #if POLYMOD_CPPIA
+    if (!_scriptClassDescriptors.exists(clsName) && PolymodCppiaClassReference.hasCppiaClass(clsName))
+    {
+      var cppiaCls = PolymodCppiaClassReference.getCppiaClass(clsName);
+      var cppiaFields:Array<String> = cppiaCls != null ? Type.getClassFields(cppiaCls) : [];
+      _staticFieldsListCache.set(clsName, cppiaFields);
+      return cppiaFields.copy();
+    }
+    #end
+
+    var cls:Null<ClassDecl> = _scriptClassDescriptors.get(clsName);
+    if (cls == null)
+    {
+      Polymod.error(SCRIPTED_CLASS_NOT_REGISTERED, 'Scripted class $clsName has not been defined.', SCRIPT_RUNTIME);
+      return [];
+    }
+
+    var fields:Array<String> = ["scriptInit", "listScriptClasses"];
+    for (f in cls.staticFields)
+    {
+      if (!fields.contains(f.name))
+      {
+        fields.push(f.name);
+      }
+    }
+
+    _staticFieldsListCache.set(clsName, fields);
+    return fields.copy();
   }
 
   public function getScriptClassStaticField(clsName:String, fieldName:String, bypassAccessor:Bool = false):Null<Dynamic>

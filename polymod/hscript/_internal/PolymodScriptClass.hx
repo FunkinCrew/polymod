@@ -869,6 +869,11 @@ class PolymodScriptClass
     return scriptInterp.hasScriptClassStaticFunction(clsName, funcName);
   }
 
+  public static function getScriptClassStaticFields(clsName:String):Array<String>
+  {
+    return scriptInterp.getScriptClassStaticFields(clsName);
+  }
+
   public static function getScriptClassStaticField(clsName:String, fieldName:String, bypassAccessor:Bool = false):Dynamic
   {
     return scriptInterp.getScriptClassStaticField(clsName, fieldName, bypassAccessor);
@@ -1140,6 +1145,74 @@ class PolymodScriptClass
       __superClassFieldList = __superClassFieldList.concat(Type.getInstanceFields(Type.getClass(_superClass)));
     }
     return __superClassFieldList.indexOf(name) != -1;
+  }
+
+  public function hasField(field:String):Bool
+  {
+    return getAllFields().contains(field);
+  }
+
+  var __allFieldList:Array<String> = null;
+
+  public function getAllFields(?useCache:Bool = true):Array<String>
+  {
+    if (useCache && __allFieldList != null)
+    {
+      return __allFieldList.copy();
+    }
+
+    var result:Array<String> = ["superClass", "createSuperClass", "findFunction", "callFunction"];
+
+    if (_cachedFieldDecls != null)
+    {
+      for (key in _cachedFieldDecls.keys())
+      {
+        if (!result.contains(key)) result.push(key);
+      }
+    }
+    else if (_c != null && _c.fields != null)
+    {
+      for (f in _c.fields)
+      {
+        if (!result.contains(f.name)) result.push(f.name);
+      }
+    }
+
+    if (superClass != null)
+    {
+      if (Std.isOfType(superClass, PolymodScriptClass))
+      {
+        var superScript:PolymodScriptClass = cast superClass;
+        for (field in superScript.getAllFields())
+        {
+          if (!result.contains(field)) result.push(field);
+        }
+      }
+      else
+      {
+        for (f in Reflect.fields(superClass))
+        {
+          if (!result.contains(f)) result.push(f);
+        }
+
+        var nativeCls = Type.getClass(superClass);
+        if (nativeCls != null)
+        {
+          for (f in Type.getInstanceFields(nativeCls))
+          {
+            if (!result.contains(f)) result.push(f);
+          }
+        }
+      }
+    }
+
+    if (useCache)
+    {
+      __allFieldList = result;
+      return __allFieldList.copy();
+    }
+
+    return result;
   }
 
   public function getConstructorArgs():Array<Dynamic>
