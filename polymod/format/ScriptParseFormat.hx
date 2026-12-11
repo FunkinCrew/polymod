@@ -160,6 +160,12 @@ class ScriptParseFormat implements BaseParseFormat
                   continue;
                 }
 
+                if (baseFieldIndex == -1)
+                {
+                  Polymod.warning(ASSET_MERGE_FAILED, 'Field ${fld.name} not found in base class ${baseClass.name} for insert. Skipping.');
+                  continue;
+                }
+                
                 var insertIndex:Int = switch (meta.params[0]#if hscriptPos .e #end)
                 {
                   case EConst(c):
