@@ -80,6 +80,7 @@ class PolymodEnum
     for (name => enm in _enumCache)
     {
       enm._fieldCach.clear();
+      enm._allFieldsCache = null;
       _enumCache.remove(name);
     }
 
@@ -128,6 +129,41 @@ class PolymodEnum
     return null;
   }
 
+  var _allFieldsCache:Null<Array<String>> = null;
+
+  /**
+   * Returns all field (constructor) names declared on this enum.
+   * @param useCache Whether to read/write the cached field list.
+   * @return A copy of the array of field names.
+   */
+  public function getAllFields(?useCache:Bool = true):Array<String>
+  {
+    if (useCache && _allFieldsCache != null)
+    {
+      return _allFieldsCache.copy();
+    }
+
+    var fields:Array<String> = [];
+    if (_e != null && _e.fields != null)
+    {
+      for (field in _e.fields)
+      {
+        if (!fields.contains(field.name))
+        {
+          fields.push(field.name);
+        }
+      }
+    }
+
+    if (useCache)
+    {
+      _allFieldsCache = fields;
+      return _allFieldsCache.copy();
+    }
+
+    return fields;
+  }
+  
   /**
    * Checks whether a specific field exists within this enum declaration.
    * @param field The field name to check.
@@ -135,7 +171,7 @@ class PolymodEnum
    */
   public function hasField(field:String):Bool
   {
-    return getFieldDecl(field) != null;
+    return getAllFields().contains(field);
   }
 
   function buildUsingCache()
