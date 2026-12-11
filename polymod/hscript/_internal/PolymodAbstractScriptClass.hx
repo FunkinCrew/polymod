@@ -145,39 +145,11 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
 
   public function fieldExists(name:String):Bool
   {
-    final KNOWN_FIELDS:Array<String> = ["superClass", "createSuperClass", "findFunction", "callFunction"];
-    if (KNOWN_FIELDS.contains(name)) return true;
-
     // Check the script.
     var onlyCheckScripts:Bool = this.scriptOnly;
     this.scriptOnly = false;
 
-    if (this.findFunction(name) != null) return true;
-    if (this.findVar(name) != null) return true;
-
-    // Else, we have to query the superclass.
-
-    if (this.superClass == null) return false;
-
-    // Anonymous structure
-    if (Type.getClass(this.superClass) == null && !onlyCheckScripts)
-    {
-      return Reflect.hasField(this.superClass, name);
-    }
-
-    // Scripts extending scripts
-    if (Std.isOfType(this.superClass, PolymodScriptClass))
-    {
-      var superScriptClass:PolymodAbstractScriptClass = cast(this.superClass, PolymodScriptClass);
-      // Yay recursion!
-      superScriptClass.scriptOnly = onlyCheckScripts;
-      return superScriptClass.fieldExists(name);
-    }
-
-    // Script extends a class object, use standard reflection
-    if (!onlyCheckScripts && hasClassObjectField(this.superClass, name)) return true;
-
-    return false;
+    return this.hasField(name, onlyCheckScripts);
   }
 
   @:op(a.b) public function fieldWrite(name:String, value:Dynamic):Null<Dynamic>
@@ -309,6 +281,15 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
     if (fields == null)
     {
       fields = Type.getInstanceFields(objectCls);
+      // Resolve properties associated with getter methods
+      for (fldName in fields)
+      {
+        if (fldName.indexOf('get_') == 0)
+        {
+          var propName:String = fldName.substr(4);
+          if (!fields.contains(propName)) fields.push(propName);
+        }
+      }
       fieldsCache.set(objectCls, fields);
     }
 
@@ -324,6 +305,15 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
     if (fields == null)
     {
       fields = Type.getClassFields(o);
+      // Resolve properties associated with getter methods
+      for (fldName in fields)
+      {
+        if (fldName.indexOf('get_') == 0)
+        {
+          var propName:String = fldName.substr(4);
+          if (!fields.contains(propName)) fields.push(propName);
+        }
+      }
       fieldsCache.set(className, fields);
     }
 
