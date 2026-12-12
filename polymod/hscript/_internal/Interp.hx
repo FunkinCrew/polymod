@@ -63,6 +63,7 @@ class Interp
   private static var _scriptTypedefs:Map<String, Bool> = new Map<String, Bool>();
 
   public static var registryStamp:Int = 0;
+  public static var nullSafeAccess:Bool = false;
 
   var _plainIds:Map<String, Bool> = new Map<String, Bool>();
   var _plainDecl:Null<ClassDecl> = null;
@@ -2554,7 +2555,11 @@ class Interp
     var arr:Dynamic = expr(e);
     var index:Dynamic = expr(index);
 
-    if (arr == null) error(ENullObjectReference('array[$index]'));
+    if (arr == null)
+    {
+      if (nullSafeAccess) return null;
+      error(ENullObjectReference('array[$index]'));
+    }
     if (isMap(arr)) return getMapValue(arr, index);
 
     return arr[index];
@@ -3026,7 +3031,11 @@ class Interp
     {
       case EField(e, f):
         var obj = fieldTarget(e);
-        if (obj == null) error(ENullObjectReference(f));
+        if (obj == null)
+        {
+          if (nullSafeAccess) return null;
+          error(ENullObjectReference(f));
+        }
         return fcall(obj, f, args);
       default:
         return call(null, expr(e), args);
@@ -4224,7 +4233,11 @@ class Interp
 
   function get(o:Dynamic, f:String):Null<Dynamic>
   {
-    if (o == null) error(ENullObjectReference(f));
+    if (o == null)
+    {
+      if (nullSafeAccess) return null;
+      error(ENullObjectReference(f));
+    }
 
     // Patch hooks are internal, scripts go through polymod.patch.Patches instead.
     if (polymod.patch.Patches.isHiddenField(f))
@@ -4457,7 +4470,11 @@ class Interp
 
   function set(o:Dynamic, f:String, v:Dynamic):Null<Dynamic>
   {
-    if (o == null) error(ENullObjectReference(f));
+    if (o == null)
+    {
+      if (nullSafeAccess) return v;
+      error(ENullObjectReference(f));
+    }
 
     // Patch hooks are internal, scripts go through polymod.patch.Patches instead.
     if (polymod.patch.Patches.isHiddenField(f))
