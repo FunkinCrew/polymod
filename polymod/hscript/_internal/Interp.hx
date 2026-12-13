@@ -4688,8 +4688,17 @@ class Interp
       typeName = enm.getFullName();
       fieldsList = enm.getAllFields();
     }
+    else if (o is PolymodStaticAbstractReference)
+    {
+      var absRef:PolymodStaticAbstractReference = cast o;
+      typeName = absRef.absName;
+      fieldsList = absRef.getAllFields();
+    }
     else if (o is Class || o is Enum)
     {
+      // Some classes (such as Math on certain targets) expose fields via Reflect.field even when omitted by Type.getClassFields.
+      if (Reflect.field(o, f) != null) return;
+
       if (o is Class)
       {
         fieldsList = PolymodAbstractScriptClass.retrieveClassFields(o);
@@ -4701,7 +4710,11 @@ class Interp
     }
     else
     {
-      if (isHScriptedClass(o) && o._asc != null) fieldsList = o._asc.getAllFields();
+      if (isHScriptedClass(o) && o._asc != null)
+      {
+        typeName = Util.getScriptClassName(o._asc);
+        fieldsList = o._asc.getAllFields();
+      }
       else fieldsList = PolymodAbstractScriptClass.retrieveClassObjectFields(o);
     }
 
@@ -4712,7 +4725,7 @@ class Interp
 
   function suggestField(name:String, candidates:Array<String>):Null<String>
   {
-    if (name == null || name.length == 0 || name.length > 50 || candidates == null || candidates.length == 0) return null;
+    if (name == null || name.length == 0 || candidates == null || candidates.length == 0) return null;
 
     var bestMatch:Null<String> = null;
     var bestScore:Int = 0x7FFFFFFF;
@@ -4721,7 +4734,7 @@ class Interp
 
     for (candidate in candidates)
     {
-      if (candidate == null || candidate == name || candidate.length > 50) continue;
+      if (candidate == null || candidate == name) continue;
 
       // Avoid matching tiny 1-char fields like "x" or "y" against short typos like "se"
       if (name.length <= 2 && candidate.length <= 2) continue;
@@ -6268,7 +6281,7 @@ class Interp
   {
     if (_staticFieldsListCache.exists(clsName))
     {
-      return _staticFieldsListCache.get(clsName).copy();
+      return _staticFieldsListCache.get(clsName);
     }
 
     #if POLYMOD_CPPIA
@@ -6277,7 +6290,7 @@ class Interp
       var cppiaCls = PolymodCppiaClassReference.getCppiaClass(clsName);
       var cppiaFields:Array<String> = cppiaCls != null ? PolymodAbstractScriptClass.retrieveClassFields(cppiaCls) : [];
       _staticFieldsListCache.set(clsName, cppiaFields);
-      return cppiaFields.copy();
+      return cppiaFields;
     }
     #end
 
@@ -6298,7 +6311,7 @@ class Interp
     }
 
     _staticFieldsListCache.set(clsName, fields);
-    return fields.copy();
+    return fields;
   }
 
   public function getScriptClassStaticField(clsName:String, fieldName:String, bypassAccessor:Bool = false):Null<Dynamic>
