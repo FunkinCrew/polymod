@@ -19,11 +19,15 @@ class PolymodStaticClassReference
 
   public function get_canInstantiate():Bool
   {
+    #if POLYMOD_STRICT_SYNTAX
     if (cls == null) return true;
 
     var ctorField = cls.fields.find((f) -> f.name == 'new');
     if (ctorField == null || ctorField.access == null) return true;
     return !ctorField.access.contains(APrivate);
+    #else
+    return true;
+    #end
   }
 
   public function new(?cls:ClassDecl)
