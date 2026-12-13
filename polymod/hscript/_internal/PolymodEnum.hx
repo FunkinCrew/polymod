@@ -136,11 +136,11 @@ class PolymodEnum
    * @param useCache Whether to read/write the cached field list.
    * @return A copy of the array of field names.
    */
-  public function getAllFields(?useCache:Bool = true):Array<String>
+  public function getAllFields(useCache:Bool = true):Array<String>
   {
     if (useCache && _allFieldsCache != null)
     {
-      return _allFieldsCache.copy();
+      return _allFieldsCache;
     }
 
     var fields:Array<String> = [];
@@ -158,7 +158,7 @@ class PolymodEnum
     if (useCache)
     {
       _allFieldsCache = fields;
-      return _allFieldsCache.copy();
+      return _allFieldsCache;
     }
 
     return fields;

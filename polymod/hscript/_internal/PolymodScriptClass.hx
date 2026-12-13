@@ -1133,7 +1133,7 @@ class PolymodScriptClass
     {
       __superClassFieldList = [];
 
-      // NOTE: Explicit Dynamic so Haxe doesn't infer it's a PolymodScriptClass
+      // getAllFields() recursively collects all scripted and native fields across the superclass chain
       if (Std.isOfType(superClass, PolymodScriptClass))
       {
         var superScript:PolymodScriptClass = cast superClass;
@@ -1158,12 +1158,15 @@ class PolymodScriptClass
 
   public function getAllFields(useCache:Bool = true):Array<String>
   {
+    // Do not cache before super() runs, as superClass is not initialized yet and would omit inherited fields.
+    if (_c?.extend != null && !_superConstructorCalled) useCache = false;
+
     if (useCache && __allFieldList != null)
     {
-      return __allFieldList.copy();
+      return __allFieldList;
     }
 
-    var result:Array<String> = getScriptedFields(useCache);
+    var result:Array<String> = [];
 
     if (superClass != null)
     {
@@ -1177,26 +1180,20 @@ class PolymodScriptClass
       }
       else
       {
-        for (f in Reflect.fields(superClass))
+        @:privateAccess
+        for (f in PolymodAbstractScriptClass.retrieveClassObjectFields(superClass))
         {
           if (!result.contains(f)) result.push(f);
-        }
-
-        var nativeCls = Type.getClass(superClass);
-        if (nativeCls != null)
-        {
-          for (f in Type.getInstanceFields(nativeCls))
-          {
-            if (!result.contains(f)) result.push(f);
-          }
         }
       }
     }
 
+    result = getScriptedFields(useCache).concat(result);
+
     if (useCache)
     {
       __allFieldList = result;
-      return __allFieldList.copy();
+      return __allFieldList;
     }
 
     return result;
@@ -1208,7 +1205,7 @@ class PolymodScriptClass
   {
     if (useCache && __allScriptFields != null)
     {
-      return __allScriptFields.copy();
+      return __allScriptFields;
     }
 
     var result:Array<String> = ["superClass", "createSuperClass", "findFunction", "callFunction"];
@@ -1243,7 +1240,7 @@ class PolymodScriptClass
     if (useCache)
     {
       __allScriptFields = result;
-      return __allScriptFields.copy();
+      return __allScriptFields;
     }
 
     return result;

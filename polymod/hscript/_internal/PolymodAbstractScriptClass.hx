@@ -282,8 +282,10 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
     {
       fields = Type.getInstanceFields(objectCls);
       // Resolve properties associated with getter methods
-      for (fldName in fields)
+      for (fldName in fields.concat(Reflect.fields(o)))
       {
+        if (!fields.contains(fldName)) fields.push(fldName);
+
         if (fldName.indexOf('get_') == 0)
         {
           var propName:String = fldName.substr(4);
@@ -306,8 +308,10 @@ abstract PolymodAbstractScriptClass(PolymodScriptClass) from PolymodScriptClass
     {
       fields = Type.getClassFields(o);
       // Resolve properties associated with getter methods
-      for (fldName in fields)
+      for (fldName in fields.concat(Reflect.fields(o)))
       {
+        if (!fields.contains(fldName)) fields.push(fldName);
+
         if (fldName.indexOf('get_') == 0)
         {
           var propName:String = fldName.substr(4);
