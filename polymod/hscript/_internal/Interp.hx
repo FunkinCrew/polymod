@@ -4794,13 +4794,22 @@ class Interp
                       continue;
                     }
 
-                    // Check if field or its property getter exists
-                    importedClass.field = Reflect.hasField(ref, fldName) ? true : Reflect.hasField(ref, 'get_${fldName}');
+                    var classOverrides = PolymodScriptClass.staticFieldOverrides.get(ref);
+                    var fieldOverride = classOverrides != null ? classOverrides.get(fldName) : null;
+                    var targetRef:Dynamic = (fieldOverride != null && fieldOverride.aliasClass != null) ? fieldOverride.aliasClass : ref;
+                    var targetFldName:String = (fieldOverride != null && fieldOverride.aliasName != null) ? fieldOverride.aliasName : fldName;
+
+                    // Check if field or its property getter exists (on override target if mapped)
+                    importedClass.field = Reflect.hasField(targetRef, targetFldName) ? true : Reflect.hasField(targetRef, 'get_${targetFldName}');
                     if (importedClass.field)
                     {
-                      if (PolymodScriptClass.blacklistedStaticFields.get(ref)?.contains(fldName) ?? false)
+                      if (PolymodScriptClass.blacklistedStaticFields.get(targetRef)?.contains(targetFldName) ?? false)
                       {
-                        Polymod.error(SCRIPTED_CLASS_BLACKLISTED_MODULE, 'Static field $fldName from class $clsName is blacklisted and cannot be used in scripts.', SCRIPT_RUNTIME);
+                        Polymod.error(
+                          SCRIPTED_CLASS_BLACKLISTED_MODULE,
+                          'Static field $fldName from class $clsName is blacklisted and cannot be used in scripts.',
+                          SCRIPT_RUNTIME
+                        );
                         continue;
                       }
 
@@ -4820,7 +4829,11 @@ class Interp
                         importsToValidate.set(importedClass.name, importedClass);
                         continue;
                       }
-                      Polymod.error(SCRIPTED_CLASS_UNRESOLVED_IMPORT, 'Could not import static field "$fldName": field does not exist in class "$clsPath".', SCRIPT_RUNTIME);
+                      Polymod.error(
+                        SCRIPTED_CLASS_UNRESOLVED_IMPORT,
+                        'Could not import static field "$fldName": field does not exist in class "$clsPath".',
+                        SCRIPT_RUNTIME
+                      );
                       continue;
                     }
                   }
@@ -5856,25 +5869,39 @@ class Interp
             }
           }
 
+          var classOverrides = PolymodScriptClass.staticFieldOverrides.get(ref);
+
           for (fieldName in fields)
           {
-            var fieldImport:ClassImport =
+            var fieldOverride = classOverrides != null ? classOverrides.get(fieldName) : null;
+            var resolvedName:String = (fieldOverride != null && fieldOverride.aliasName != null) ? fieldOverride.aliasName : fieldName;
+            var resolvedCls:Null<Class<Dynamic>> = (fieldOverride != null && fieldOverride.aliasClass != null) ? fieldOverride.aliasClass : classImport.cls;
+            var targetRef:Dynamic = (fieldOverride != null && fieldOverride.aliasClass != null) ? fieldOverride.aliasClass : ref;
+
+            if ((PolymodScriptClass.blacklistedStaticFields.get(targetRef)?.contains(resolvedName) ?? false))
             {
-              name: fieldName,
+              continue;
+            }
+
+            var fieldImport:ClassImport = {
+              name: resolvedName,
               pkg: classImport.pkg,
-              fullPath: '${classImport.fullPath}.${fieldName}',
-              cls: classImport.cls,
+              fullPath: '${classImport.fullPath}.${resolvedName}',
+              cls: resolvedCls,
               enm: classImport.enm,
               abs: classImport.abs,
               field: true,
             };
 
-            if (importList.exists(fieldName))
+            if (importList.exists(resolvedName))
             {
-              Polymod.warning(SCRIPTED_CLASS_REDUNDANT_IMPORT,
-                '${ref is Enum ? 'Enum' : 'Class'} field "${fieldName}" has already been imported.\nThis import from "${classImport.pkg.join('.')}" will now overwrite it!', SCRIPT_RUNTIME);
+              Polymod.warning(
+                SCRIPTED_CLASS_REDUNDANT_IMPORT,
+                '${ref is Enum ? 'Enum' : 'Class'} field "${resolvedName}" has already been imported.\nThis import from "${classImport.pkg.join('.')}" will now overwrite it!',
+                SCRIPT_RUNTIME
+              );
             }
-            validImports.set(fieldName, fieldImport);
+            validImports.set(resolvedName, fieldImport);
           }
         }
         else
