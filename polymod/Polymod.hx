@@ -1496,6 +1496,9 @@ class Polymod
       }
     }
 
+    // Collect all target classes redirected to by importOverrides.
+    var overrideTargets = [for (v in PolymodScriptClass.importOverrides) v];
+
     for (importPath in clsList)
     {
       // Skip explicit import overrides and any specified exclusions.
@@ -1503,6 +1506,9 @@ class Polymod
       if (excludes != null && excludes.contains(importPath)) continue;
 
       var cls = Type.resolveClass(importPath);
+
+      // Skip redirect target classes defined in importOverrides.
+      if (cls != null && overrideTargets.contains(cls)) continue;
 
       // Blacklist classes and abstract.
       if (cls != null || PolymodScriptClass.abstractClassImpls.exists(importPath))
