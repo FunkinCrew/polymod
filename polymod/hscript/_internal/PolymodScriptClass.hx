@@ -4,6 +4,7 @@ import thx.semver.Version;
 import haxe.ds.ObjectMap;
 import polymod.Polymod.BackwardsCompatibilityInfo;
 import polymod.hscript._internal.Expr.EnumDecl;
+import polymod.hscript._internal.Expr.ModuleType;
 import polymod.hscript._internal.Expr.ClassDecl;
 import polymod.hscript._internal.Expr.ClassImport;
 import polymod.hscript._internal.Expr.FieldDecl;
@@ -460,17 +461,22 @@ class PolymodScriptClass
     {
       _scriptClassesByPackage = new Map<String, Array<String>>();
 
-      for (cls in Interp._scriptClassDescriptors)
-      {
-        if (cls.pkg == null || cls.pkg.length == 0) continue;
+      // Arrange a list of module types to all validate imports with.
+      var scriptedTypes:Array<ModuleType> = [for (cls in Interp._scriptClassDescriptors) cls];
+      scriptedTypes = scriptedTypes.concat([for (inter in Interp._scriptInterfaceDescriptors) inter]);
+      scriptedTypes = scriptedTypes.concat([for (enm in Interp._scriptEnumDescriptors) enm]);
 
-        var pack:String = cls.pkg.join('.');
+      for (moduleType in scriptedTypes)
+      {
+        if (moduleType.pkg == null || moduleType.pkg.length == 0) continue;
+
+        var pack:String = moduleType.pkg.join('.');
         var list:Array<String> = _scriptClassesByPackage.get(pack) ?? [];
-        var fullPath:String = Util.getFullyQualifiedName(cls);
+        var fullPath:String = Util.getFullyQualifiedName(moduleType);
 
         if (!list.contains(fullPath)) list.push(fullPath);
 
-        _scriptClassesByPackage.set(cls.pkg.join('.'), list);
+        _scriptClassesByPackage.set(pack, list);
       }
     }
     return _scriptClassesByPackage;
