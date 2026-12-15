@@ -717,7 +717,7 @@ class Parser
       if (maybe(TQuestion)) arg.opt = true;
       arg.name = getIdent();
       checkName(arg.name, "function argument");
-      
+
       if (allowTypes && maybe(TDoubleDot)) arg.t = parseType();
       if (maybe(TOp("="))) arg.value = parseExpr();
 
@@ -1896,15 +1896,19 @@ class Parser
         }
 
         var t = parseType();
-        return DTypedef(
-          {
-            name: name,
-            meta: meta,
-            params: params,
-            isPrivate: isPrivate,
-            extensions: extensions,
-            t: t,
-          });
+        return DTypedef({
+          name: name,
+          meta: meta,
+          params: params,
+          isPrivate: isPrivate,
+          extensions: extensions,
+          t: t,
+          pkg: [],
+          imports: [],
+          importsToValidate: [],
+          usings: [],
+          usingsToValidate: [],
+        });
       case "enum":
         var name = getIdent();
         checkName(name, ident, true);
@@ -1931,7 +1935,11 @@ class Parser
             meta: meta,
             params: params,
             isPrivate: isPrivate,
-            fields: fields
+            fields: fields,
+            imports: [],
+            importsToValidate: [],
+            usings: [],
+            usingsToValidate: [],
           });
       case "interface":
         var name = getIdent();
@@ -1971,9 +1979,8 @@ class Parser
 
         return DInterface(
           {
-            imports: [],
-            importsToValidate: [],
             name: name,
+            pkg: [],
             meta: meta,
             params: params,
             isPrivate: isPrivate,
@@ -1981,7 +1988,10 @@ class Parser
             fields: fields,
             isExtern: isExtern,
             isFinal: isFinal,
-            pkg: [],
+            imports: [],
+            importsToValidate: [],
+            usings: [],
+            usingsToValidate: [],
           });
       default:
         unexpected(TId(ident));
@@ -2097,7 +2107,7 @@ class Parser
               {
                 unexpected(TId("final"));
               }
-              
+
               if (stringToModifier(name) != null || name == "function")
               {
                 access.push(AFinal);

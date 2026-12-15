@@ -2366,6 +2366,18 @@ class Interp
     return true;
   }
 
+  static function resolveImportedScriptClass(imp:ClassImport):Bool
+  {
+    if (PolymodScriptClass.interfaceImpls.exists(imp.fullPath)
+      || _scriptInterfaceDescriptors.exists(imp.fullPath)
+      || _scriptClassDescriptors.exists(imp.fullPath)
+      || _scriptEnumDescriptors.exists(imp.fullPath))
+    {
+      return true;
+    }
+    return false;
+  }
+
   /**
    * Resolves an expression based on its type.
    *
@@ -3777,7 +3789,7 @@ class Interp
    * A type named by its full path rather than imported first.
    * The blacklist applies exactly as it does to an import.
    */
-  function resolveDottedPath(path:String):Null<Dynamic>
+  public function resolveDottedPath(path:String):Null<Dynamic>
   {
     if (PolymodScriptClass.importOverrides.exists(path))
     {
@@ -4746,7 +4758,7 @@ class Interp
               name: null,
               pkg: null,
               fullPath: path.join('.'),
-              wildcard: star
+              wildcard: true
             }
 
             if (isImportFile)
@@ -4855,7 +4867,7 @@ class Interp
                 }
 
                 // Polymod.error(SCRIPT_CLASS_MODULE_NOT_FOUND, 'Could not import class ${importedClass.fullPath}', SCRIPT_RUNTIME);
-                // this could be a scripted class or enum that hasn't been registered yet
+                // This could be a scripted type that hasn't been registered yet.
                 importsToValidate.set(importedClass.name, importedClass);
                 continue;
               }
@@ -4964,6 +4976,8 @@ class Interp
           {
             imports: imports,
             importsToValidate: importsToValidate,
+            usings: usings,
+            usingsToValidate: usingsToValidate,
             name: i.name,
             params: i.params,
             meta: i.meta,
@@ -4990,6 +5004,10 @@ class Interp
           }
 
           var enumDecl:EnumDecl = {
+            imports: imports,
+            importsToValidate: importsToValidate,
+            usings: usings,
+            usingsToValidate: usingsToValidate,
             pkg: pkg,
             name: e.name,
             meta: e.meta,
@@ -5272,167 +5290,12 @@ class Interp
     return accessControl;
   }
 
-  public static function validateInterfaceImports():Void
-  {
-    // Mostly the same with `validateImports` except we don't need to check for using.
-    for (path => inter in _scriptInterfaceDescriptors)
-    {
-      // Automatically import interfaces classes with the same package or a parent package.
-      var interfaceList:Array<String> = [for (key in PolymodScriptClass.interfaceImpls.keys()) key].concat([for (key in _scriptInterfaceDescriptors.keys()) key]);
-      for (fullInterfacePath in interfaceList)
-      {
-        var fullPathSplit:Array<String> = fullInterfacePath.split('.');
-        var interfaceName:String = fullPathSplit[fullPathSplit.length - 1];
-        var interfacePkg:Null<Array<String>> = fullPathSplit.length == 1 ? null : fullPathSplit.slice(0, -1);
-
-        var interfaceImport:ClassImport =
-        {
-          name: interfaceName,
-          pkg: interfacePkg,
-          fullPath: fullInterfacePath,
-        }
-
-        if ((interfacePkg?.length ?? 0) == 0)
-        {
-          inter.imports.set(interfaceName, interfaceImport);
-          continue;
-        }
-
-        var hasPackage:Bool = interfacePkg != null && interfacePkg.length > 0;
-        if (hasPackage && path.indexOf(interfacePkg.join('.') + '.') == 0)
-        {
-          inter.imports.set(interfaceName, interfaceImport);
-        }
-      }
-
-      // Now we need to import scripted classes.
-      for (cls in _scriptClassDescriptors)
-      {
-        var clsPath:String = Util.getFullyQualifiedName(cls);
-        var classImport:ClassImport =
-        {
-          name: cls.name,
-          pkg: cls.pkg,
-          fullPath: clsPath
-        }
-
-        if ((cls.pkg?.length ?? 0) == 0)
-        {
-          inter.imports.set(cls.name, classImport);
-          continue;
-        }
-
-        var hasPackage:Bool = cls.pkg != null && cls.pkg.length > 0;
-        var fullPackage:String = hasPackage ? cls.pkg.join(".") + "." : "";
-        if (hasPackage && clsPath.indexOf(fullPackage) == 0)
-        {
-          inter.imports.set(cls.name, classImport);
-        }
-      }
-
-      // Import classes from the import.hx files.
-      var pkg:String = inter.pkg?.join(".") ?? "";
-
-      for (key => imps in _scriptClassImports)
-      {
-        if (!pkg.startsWith(key) && key.length != 0) continue;
-
-        for (imp in imps)
-        {
-          if (imp.wildcard)
-          {
-            for (name => clsImport in importWildcard(inter.imports, imp))
-            {
-              if (!inter.imports.exists(name) || inter.imports.get(name)?.isDefault) inter.imports.set(name, clsImport);
-            }
-          }
-          else if (!inter.imports.exists(imp.name) || inter.imports.get(imp.name)?.isDefault)
-            inter.imports.set(imp.name, imp);
-        }
-      }
-
-      // Add validated imports.
-      for (key => imp in inter.importsToValidate)
-      {
-        if (imp.wildcard)
-        {
-          for (name => clsImport in importWildcard(inter.imports, imp))
-          {
-            inter.imports.set(name, clsImport);
-          }
-          continue;
-        }
-
-        if (PolymodScriptClass.interfaceImpls.exists(imp.fullPath) || _scriptInterfaceDescriptors.exists(imp.fullPath) || _scriptClassDescriptors.exists(imp.fullPath)
-        || _scriptEnumDescriptors.exists(imp.fullPath))
-        {
-          inter.imports.set(key, imp);
-          continue;
-        }
-
-        if (_scriptTypedefs.exists(imp.fullPath)) continue;
-
-        Polymod.error(SCRIPTED_CLASS_UNRESOLVED_IMPORT, 'Could not import ${imp.fullPath}. Check to ensure the module exists and is spelled correctly.', SCRIPT_RUNTIME);
-      }
-    }
-
-    // Re-iterate through the interfaces to validate that any extends are properly imported.
-    // We don't have an Interp inside interfaces so we have to do this.
-    for (path => inter in _scriptInterfaceDescriptors)
-    {
-      if (inter.extend.length == 0) continue;
-
-      var interfacePath:String = path;
-
-      for (extend in inter.extend)
-      {
-        var superClassPath:String = Printer.printType(extend);
-        var baseInterfaceName:String = superClassPath;
-
-        // Ignore templates.
-        if (superClassPath.indexOf('<') != -1)
-          superClassPath = superClassPath.split('<')[0];
-
-        switch (extend)
-        {
-          case CTPath(path, _):
-            var fullPath = inter.imports.get(superClassPath)?.fullPath ?? superClassPath;
-
-          // Check to see if said interface exists.
-          if (!PolymodScriptClass.interfaceImpls.exists(fullPath) && !_scriptInterfaceDescriptors.exists(fullPath))
-          {
-            Polymod.error(
-            SCRIPTED_CLASS_UNRESOLVED_IMPORT,
-            'Cannot extend Interface "${superClassPath}" Check to ensure it exists and is spelled correctly.',
-            SCRIPT_RUNTIME
-            );
-            _scriptInterfaceDescriptors.remove(interfacePath);
-            registryStamp++;
-            break;
-          }
-          else if (PolymodFinalMacro.getAllInterfacesFinals().contains(fullPath) || _scriptInterfaceDescriptors.get(fullPath)?.isFinal)
-          {
-            Polymod.error(
-              SCRIPTED_CLASS_UNRESOLVED_IMPORT,
-              'Cannot extend final interface "${superClassPath}".',
-              SCRIPT_RUNTIME
-            );
-            _scriptInterfaceDescriptors.remove(interfacePath);
-            registryStamp++;
-            break;
-          }
-          default:
-        }
-      }
-    }
-    PolymodStaticInterfaceReference.cacheScriptedInterfaces();
-  }
-
   public static function validateImports():Void
   {
-    function tryImport(cls:ClassDecl, clsImport:ClassImport):Void
+    function tryImport(cls:ModuleType, clsImport:ClassImport):Void
     {
-      if (PolymodScriptClass.blacklistedScriptClasses.contains(clsImport.fullPath))
+      if (PolymodScriptClass.blacklistedScriptClasses.contains(clsImport.fullPath) ||
+        (PolymodScriptClass.importOverrides.exists(clsImport.fullPath) && PolymodScriptClass.importOverrides.get(clsImport.fullPath) == null))
       {
         // Set as `null` so it's registered as blacklisted.
         cls.imports.set(clsImport.name, null);
@@ -5443,41 +5306,47 @@ class Interp
       }
     }
 
-    for (cls in _scriptClassDescriptors)
+    // Arrange a list of module types to all validate imports with.
+    var scriptedTypes:Array<ModuleType> = [for (cls in _scriptClassDescriptors) cls];
+    scriptedTypes = scriptedTypes.concat([for (inter in _scriptInterfaceDescriptors) inter]);
+    scriptedTypes = scriptedTypes.concat([for (enm in _scriptEnumDescriptors) enm]);
+
+    for (moduleType in scriptedTypes)
     {
-      var clsPath = Util.getFullyQualifiedName(cls);
+      var fullModulePath:String = Util.getFullyQualifiedName(moduleType);
 
-      // Automatically import classes with the same package or a parent package.
-      // First scripted classes.
-      for (imp in _scriptClassDescriptors)
+      // Automatically import module types with the same/parent package.
+      for (moduleTypeImport in scriptedTypes)
       {
-        if (cls == imp) continue;
+        if (moduleType == moduleTypeImport) continue;
 
-        var classImport =
+        var moduleImportFullPath:String = Util.getFullyQualifiedName(moduleTypeImport);
+
+        var moduleImport:ClassImport =
         {
-          name: imp.name,
-          pkg: imp.pkg,
-          fullPath: Util.getFullyQualifiedName(imp)
+          name: moduleType.name,
+          pkg: moduleType.pkg,
+          fullPath: moduleImportFullPath
         }
 
-        if ((imp.pkg?.length ?? 0) == 0)
+        if ((moduleType.pkg?.length ?? 0) == 0)
         {
-          tryImport(cls, classImport);
+          tryImport(moduleType, moduleImport);
           continue;
         }
-
-        var hasPackage:Bool = cls.pkg != null && cls.pkg.length > 0;
-        var fullPackage:String = hasPackage ? cls.pkg.join(".") + "." : "";
-        if (hasPackage && clsPath.indexOf(fullPackage) == 0)
+        else
         {
-          tryImport(cls, classImport);
+          var hasPackage:Bool = moduleTypeImport.pkg != null && moduleTypeImport.pkg.length > 0;
+          var fullPackage:String = hasPackage ? moduleTypeImport.pkg.join(".") + '.' : '';
+          if (hasPackage && fullModulePath.indexOf(fullPackage) == 0)
+          {
+            tryImport(moduleType, moduleImport);
+          }
         }
       }
 
-      // Now import interfaces.
-      // Populate list of interfaces to validate.
-      var interfaceList:Array<String> = [for (key in PolymodScriptClass.interfaceImpls.keys()) key].concat([for (key in _scriptInterfaceDescriptors.keys()) key]);
-      for (fullInterfacePath in interfaceList)
+      // Import native interfaces separately as those are not ModuleTypes
+      for (fullInterfacePath in PolymodScriptClass.interfaceImpls.keys())
       {
         var fullPathSplit:Array<String> = fullInterfacePath.split('.');
         var interfaceName:String = fullPathSplit[fullPathSplit.length - 1];
@@ -5492,64 +5361,70 @@ class Interp
 
         if ((interfacePkg?.length ?? 0) == 0)
         {
-          cls.imports.set(interfaceName, interfaceImport);
+          tryImport(moduleType, interfaceImport);
           continue;
         }
 
         var hasPackage:Bool = interfacePkg != null && interfacePkg.length > 0;
-        if (hasPackage && clsPath.indexOf(interfacePkg.join('.') + '.') == 0)
+        if (hasPackage && fullModulePath.indexOf(interfacePkg.join('.') + '.') == 0)
         {
-          cls.imports.set(interfaceName, interfaceImport);
+          tryImport(moduleType, interfaceImport);
         }
       }
 
       // Import classes from the import.hx files.
-      var pkg:String = cls.pkg?.join(".") ?? "";
-
+      var modulePkg:String = moduleType.pkg?.join(".") ?? "";
       for (key => imps in _scriptClassImports)
       {
-        if (!pkg.startsWith(key) && key.length != 0) continue;
+        if (!modulePkg.startsWith(key) && key.length != 0) continue;
 
         for (imp in imps)
         {
           if (imp.wildcard)
           {
-            for (name => clsImport in importWildcard(cls.imports, imp))
+            for (name => clsImport in importWildcard(moduleType.imports, imp))
             {
-              if (!cls.imports.exists(name) || cls.imports.get(name)?.isDefault) cls.imports.set(name, clsImport);
+              if (!moduleType.imports.exists(name) || moduleType.imports.get(name)?.isDefault)
+              {
+                tryImport(moduleType, clsImport);
+              }
             }
           }
-          else if (!cls.imports.exists(imp.name) || cls.imports.get(imp.name)?.isDefault)
-            tryImport(cls, imp);
+          else if (!moduleType.imports.exists(imp.name) || moduleType.imports.get(imp.name)?.isDefault)
+          {
+            tryImport(moduleType, imp);
+          }
         }
       }
 
       for (key => uses in _scriptClassUsings)
       {
-        if (!pkg.startsWith(key) && key.length != 0) continue;
+        if (!modulePkg.startsWith(key) && modulePkg.length != 0) continue;
 
         for (use in uses)
         {
-          if (!cls.usings.exists(use.name) || cls.usings.get(use.name)?.isDefault) cls.usings.set(use.name, use);
+          if (!moduleType.usings.exists(use.name) || moduleType.usings.get(use.name)?.isDefault)
+          {
+            moduleType.usings.set(use.name, use);
+          }
         }
       }
 
       // Add the scripted imports.
-      for (key => imp in cls.importsToValidate)
+      for (key => imp in moduleType.importsToValidate)
       {
         if (imp.wildcard)
         {
-          for (name => clsImport in importWildcard(cls.imports, imp))
+          for (name => clsImport in importWildcard(moduleType.imports, imp))
           {
-            cls.imports.set(name, clsImport);
+            tryImport(moduleType, clsImport);
           }
           continue;
         }
 
-        if (PolymodScriptClass.interfaceImpls.exists(imp.fullPath) || _scriptInterfaceDescriptors.exists(imp.fullPath) ||
-          _scriptClassDescriptors.exists(imp.fullPath) || _scriptEnumDescriptors.exists(imp.fullPath))
+        if (resolveImportedScriptClass(imp))
         {
-          tryImport(cls, imp);
+          tryImport(moduleType, imp);
           continue;
         }
 
@@ -5557,7 +5432,7 @@ class Interp
         // A compiled class has no descriptor, so check the cppia registry too.
         if (PolymodCppiaClassReference.hasCppiaClass(imp.fullPath))
         {
-          cls.imports.set(key, imp);
+          tryImport(moduleType, imp);
           continue;
         }
         #end
@@ -5595,7 +5470,7 @@ class Interp
               else if (PolymodScriptClass.hasScriptClassStaticField(clsPath, fldName))
               {
                 imp.field = true;
-                cls.imports.set(key, imp);
+                moduleType.imports.set(key, imp);
                 continue;
               }
               else
@@ -5617,7 +5492,7 @@ class Interp
               if (fld.name == fldName)
               {
                 imp.field = true;
-                cls.imports.set(key, imp);
+                moduleType.imports.set(key, imp);
                 break;
               }
             }
@@ -5633,15 +5508,17 @@ class Interp
           }
         }
 
+        if (_scriptTypedefs.exists(imp.fullPath)) continue;
+
         Polymod.error(SCRIPTED_CLASS_UNRESOLVED_IMPORT, 'Could not import ${imp.fullPath}. Check to ensure the module exists and is spelled correctly.', SCRIPT_RUNTIME);
       }
 
       // Add the scripted usings.
-      for (key => use in cls.usingsToValidate)
+      for (key => use in moduleType.usingsToValidate)
       {
         if (_scriptClassDescriptors.exists(use.fullPath))
         {
-          cls.usings.set(key, use);
+          moduleType.usings.set(key, use);
           continue;
         }
 
@@ -5651,16 +5528,20 @@ class Interp
           SCRIPT_RUNTIME
         );
       }
+    }
 
+    // Clean up invalid class descriptor to prevent further processing
+    function removeClass(path:String)
+    {
+      _scriptClassDescriptors.remove(path);
+      registryStamp++;
+    }
+
+    // Validate each script class to make sure there's nothing wrong with them.
+    for (cls in _scriptClassDescriptors)
+    {
       // Check if the scripted classes extend the right type.
       if (cls.extend == null) continue;
-
-      // Clean up invalid class descriptor to prevent further processing
-      function removeClass()
-      {
-        _scriptClassDescriptors.remove(clsPath);
-        registryStamp++;
-      }
 
       var superClassPath:String = Printer.printType(cls.extend);
 
@@ -5695,36 +5576,24 @@ class Interp
           'Class ${cls.name} cannot extend interface ${superClassPath}. Use "implements" instead of "extends".',
           SCRIPT_RUNTIME
         );
-        removeClass();
+        removeClass(fullPath);
         continue;
       }
 
       if (PolymodScriptClass.importOverrides.exists(fullPath) && PolymodScriptClass.importOverrides.get(fullPath) == null)
       {
-        Polymod.error(
-          SCRIPTED_CLASS_BLACKLISTED_MODULE,
-          'Could not extend ${superClassPath}: class is blacklisted.',
-          SCRIPT_RUNTIME
-        );
-        removeClass();
+        Polymod.error(SCRIPTED_CLASS_BLACKLISTED_MODULE, 'Could not extend ${superClassPath}: class is blacklisted.', SCRIPT_RUNTIME);
+        removeClass(fullPath);
       }
       else if (PolymodScriptClass.blacklistedScriptClasses.contains(fullPath))
       {
-        Polymod.error(
-          SCRIPTED_CLASS_BLACKLISTED_MODULE,
-          'Could not extend ${superClassPath}: scripted class is blacklisted.',
-          SCRIPT_RUNTIME
-        );
-        removeClass();
+        Polymod.error(SCRIPTED_CLASS_BLACKLISTED_MODULE, 'Could not extend ${superClassPath}: scripted class is blacklisted.', SCRIPT_RUNTIME);
+        removeClass(fullPath);
       }
       else if (PolymodFinalMacro.getAllClassFinals().contains(fullPath) || _scriptClassDescriptors.get(fullPath)?.isFinal)
       {
-        Polymod.error(
-          SCRIPTED_CLASS_UNRESOLVED_IMPORT,
-          'Cannot extend final class "${superClassPath}".',
-          SCRIPT_RUNTIME
-        );
-        removeClass();
+        Polymod.error(SCRIPTED_CLASS_UNRESOLVED_IMPORT, 'Cannot extend final class "${superClassPath}".', SCRIPT_RUNTIME);
+        removeClass(fullPath);
       }
       else if (clsExtend == null && !_scriptClassDescriptors.exists(fullPath))
       {
@@ -5734,7 +5603,7 @@ class Interp
           'Could not extend ${superClassPath}. Make sure the module to extend ${superClassPath.indexOf('.') != -1 ? "is a valid path" : "has been imported"} and is spelled correctly.',
           SCRIPT_RUNTIME
         );
-        removeClass();
+        removeClass(fullPath);
       }
       else
       {
@@ -5751,7 +5620,56 @@ class Interp
         }
       }
     }
-    validateInterfaceImports();
+
+
+    function removeInterface(path:String)
+    {
+      _scriptInterfaceDescriptors.remove(path);
+      registryStamp++;
+    }
+
+    // Re-iterate through the interfaces to validate that any extends are properly imported.
+    // We don't have an Interp inside interfaces so we have to do this.
+    for (path => inter in _scriptInterfaceDescriptors)
+    {
+      if (inter.extend.length == 0) continue;
+
+      var interfacePath:String = path;
+
+      for (extend in inter.extend)
+      {
+        var superClassPath:String = Printer.printType(extend);
+
+        // Ignore templates.
+        if (superClassPath.indexOf('<') != -1) superClassPath = superClassPath.split('<')[0];
+
+        switch (extend)
+        {
+          case CTPath(path, _):
+            var fullPath = inter.imports.get(superClassPath)?.fullPath ?? superClassPath;
+
+            // Check to see if said interface exists.
+            if (!PolymodScriptClass.interfaceImpls.exists(fullPath) && !_scriptInterfaceDescriptors.exists(fullPath))
+            {
+              Polymod.error(
+                SCRIPTED_CLASS_UNRESOLVED_IMPORT,
+                'Cannot extend Interface "${superClassPath}" Check to ensure it exists and is spelled correctly.',
+                SCRIPT_RUNTIME
+              );
+              removeInterface(interfacePath);
+              break;
+            }
+            else if (PolymodFinalMacro.getAllInterfacesFinals().contains(fullPath) || _scriptInterfaceDescriptors.get(fullPath)?.isFinal)
+            {
+              Polymod.error(SCRIPTED_CLASS_UNRESOLVED_IMPORT, 'Cannot extend final interface "${superClassPath}".', SCRIPT_RUNTIME);
+              removeInterface(interfacePath);
+              break;
+            }
+          default:
+        }
+      }
+    }
+    PolymodStaticInterfaceReference.cacheScriptedInterfaces();
   }
 
   static function importWildcard(importList:Map<String, ClassImport>, wildcardImport:ClassImport):Map<String, ClassImport>

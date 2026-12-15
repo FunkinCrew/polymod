@@ -218,6 +218,35 @@ typedef ModuleType =
   var params:{}; // TODO : not yet parsed
   var meta:Metadata;
   var isPrivate:Bool;
+
+  /**
+   * The classes imported by the scripted type
+   * This gets resolved at interpretation time to save performance and improve sandboxing
+   */
+  var imports:Map<String, ClassImport>;
+
+  /**
+   * The static extensions used by the scripted class
+   * For example, `using StringTools` lets you call `String.replace` on a string directly.
+   */
+  var usings:Map<String, ClassImport>;
+
+  /**
+   * A list of imports that have yet to be validated
+   *
+   * Scripted types that import other scripted types might be parsed before the class they import,
+   * so imports have to be done in two passes.
+   */
+  var importsToValidate:Map<String, ClassImport>;
+
+  /**
+   * A list of usings that have yet to be validated
+   *
+   * Scripted types that use other scripted types might be parsed before the class they use,
+   * so usings have to be done in two passes.
+   */
+  var usingsToValidate:Map<String, ClassImport>;
+
 }
 
 /**
@@ -256,34 +285,6 @@ typedef ClassDecl =
     If `true` the class is final and cannot be extended.
   **/
   var isFinal:Bool;
-
-  /**
-   * The classes imported by the scripted class
-   * This gets resolved at interpretation time to save performance and improve sandboxing
-   */
-  var imports:Map<String, ClassImport>;
-
-  /**
-   * The static extensions used by the scripted class
-   * For example, `using StringTools` lets you call `String.replace` on a string directly.
-   */
-  var usings:Map<String, ClassImport>;
-
-  /**
-   * A list of imports that have yet to be validated
-   *
-   * Scripted classes that import other scripted classes might be parsed before the class they import,
-   * so imports have to be done in two passes.
-   */
-  var importsToValidate:Map<String, ClassImport>;
-
-  /**
-   * A list of usings that have yet to be validated
-   *
-   * Scripted classes that use other scripted classes might be parsed before the class they use,
-   * so usings have to be done in two passes.
-   */
-  var usingsToValidate:Map<String, ClassImport>;
 }
 
 /**
@@ -363,6 +364,7 @@ typedef EnumArgDecl =
 typedef TypeDecl =
 {
   > ModuleType,
+
   var extensions:Array<CType>;
   var t:CType;
 }
@@ -370,20 +372,6 @@ typedef TypeDecl =
 typedef InterfaceDecl =
 {
   > ModuleType,
-
-  /**
-   * The classes imported by the scripted class
-   * This gets resolved at interpretation time to save performance and improve sandboxing
-   */
-  var imports:Map<String, ClassImport>;
-
-  /**
-   * A list of imports that have yet to be validated
-   *
-   * Scripted classes that import other scripted classes might be parsed before the class they import,
-   * so imports have to be done in two passes.
-   */
-  var importsToValidate:Map<String, ClassImport>;
 
   var extend:Array<CType>;
   var fields:Array<FieldDecl>;
