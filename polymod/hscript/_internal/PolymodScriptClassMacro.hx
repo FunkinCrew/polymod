@@ -433,6 +433,134 @@ class PolymodScriptClassMacro
       Context.currentPos());
   }
 
+  /**
+   * Copies C++ include metadata from types referenced by an abstract implementation.
+   */
+  static function addCppIncludes(metadata:Array<MetadataEntry>, target:Array<MetadataEntry>):Void
+  {
+    for (entry in metadata)
+    {
+      if (entry.name != ':include') continue;
+
+      var entryKey:String = [for (param in entry.params) haxe.macro.ExprTools.toString(param)].join(',');
+      var alreadyAdded:Bool = false;
+
+      for (existing in target)
+      {
+        if (existing.name != ':include') continue;
+
+        var existingKey:String = [for (param in existing.params) haxe.macro.ExprTools.toString(param)].join(',');
+        if (existingKey == entryKey)
+        {
+          alreadyAdded = true;
+          break;
+        }
+      }
+
+      if (!alreadyAdded)
+      {
+        target.push({
+          name: entry.name,
+          params: entry.params,
+          pos: Context.currentPos()
+        });
+      }
+
+      var cppIncludeExists:Bool = false;
+      for (existing in target)
+      {
+        if (existing.name != ':cppInclude') continue;
+        var existingKey:String = [for (param in existing.params) haxe.macro.ExprTools.toString(param)].join(',');
+        if (existingKey == entryKey)
+        {
+          cppIncludeExists = true;
+          break;
+        }
+      }
+
+      if (!cppIncludeExists)
+      {
+        target.push({
+          name: ':cppInclude',
+          params: entry.params,
+          pos: Context.currentPos()
+        });
+      }
+    }
+  }
+
+  static function collectCppIncludes(type:Type, includes:Array<MetadataEntry>, visited:Map<String, Bool>):Void
+  {
+    switch (type)
+    {
+      case TInst(ref, params):
+        var key:String = 'class:${haxe.macro.TypeTools.toString(type)}';
+        if (visited.exists(key)) return;
+        visited.set(key, true);
+
+        addCppIncludes(ref.get().meta.get(), includes);
+        for (param in params) collectCppIncludes(param, includes, visited);
+
+      case TEnum(ref, params):
+        var key:String = 'enum:${haxe.macro.TypeTools.toString(type)}';
+        if (visited.exists(key)) return;
+        visited.set(key, true);
+
+        addCppIncludes(ref.get().meta.get(), includes);
+        for (param in params) collectCppIncludes(param, includes, visited);
+
+      case TType(ref, params):
+        var key:String = 'typedef:${haxe.macro.TypeTools.toString(type)}';
+        if (visited.exists(key)) return;
+        visited.set(key, true);
+
+        var def = ref.get();
+        addCppIncludes(def.meta.get(), includes);
+        collectCppIncludes(def.type, includes, visited);
+        for (param in params) collectCppIncludes(param, includes, visited);
+
+      case TAbstract(ref, params):
+        var key:String = 'abstract:${haxe.macro.TypeTools.toString(type)}';
+        if (visited.exists(key)) return;
+        visited.set(key, true);
+
+        var abstractType = ref.get();
+        addCppIncludes(abstractType.meta.get(), includes);
+        collectCppIncludes(abstractType.type, includes, visited);
+
+        if (abstractType.impl != null)
+        {
+          var implType = abstractType.impl.get();
+          addCppIncludes(implType.meta.get(), includes);
+
+          for (field in implType.fields.get())
+            collectCppIncludes(field.type, includes, visited);
+
+          for (field in implType.statics.get())
+            collectCppIncludes(field.type, includes, visited);
+        }
+
+        for (param in params) collectCppIncludes(param, includes, visited);
+
+      case TFun(args, ret):
+        for (arg in args) collectCppIncludes(arg.t, includes, visited);
+        collectCppIncludes(ret, includes, visited);
+
+      case TAnonymous(ref):
+        var key:String = 'anonymous:${haxe.macro.TypeTools.toString(type)}';
+        if (visited.exists(key)) return;
+        visited.set(key, true);
+
+        for (field in ref.get().fields)
+          collectCppIncludes(field.type, includes, visited);
+
+      case TDynamic(inner):
+        if (inner != null) collectCppIncludes(inner, includes, visited);
+
+      default:
+    }
+  }
+
   static function onAfterTyping(types:Array<ModuleType>):Void
   {
     var startTime:Float = Sys.time();
@@ -460,6 +588,17 @@ class PolymodScriptClassMacro
             var abstractImplType = abstractType.impl.get();
             var abstractImplStatics:Array<ClassField> = abstractImplType.statics.get();
 
+            var cppIncludes:Array<MetadataEntry> = [];
+            var visitedCppTypes:Map<String, Bool> = [];
+            addCppIncludes(abstractType.meta.get(), cppIncludes);
+            addCppIncludes(abstractImplType.meta.get(), cppIncludes);
+
+            for (field in abstractImplType.fields.get())
+              collectCppIncludes(field.type, cppIncludes, visitedCppTypes);
+
+            for (field in abstractImplStatics)
+              collectCppIncludes(field.type, cppIncludes, visitedCppTypes);
+
             var isAbstractImplExtern = abstractImplType.isExtern;
             if (isAbstractImplExtern)
             {
@@ -470,6 +609,8 @@ class PolymodScriptClassMacro
 
             for (field in abstractImplStatics)
             {
+              collectCppIncludes(field.type, cppIncludes, visitedCppTypes);
+
               switch (field.kind)
               {
                 case FVar(read, write):
@@ -665,7 +806,8 @@ class PolymodScriptClassMacro
                 pack: ['polymod', 'hscript', '_internal', '_abstract'].concat(abstractType.pack),
                 name: '${abstractType.name}_PolymodImpl_', // we need to give them a different name, because else types with an empty package will not work
                 kind: TDClass(null, [], false, false, false),
-                fields: fields
+                fields: fields,
+                meta: cppIncludes
               }, 'polymod.hscript._internal.PolymodScriptClassMacro');
 
             count++;
