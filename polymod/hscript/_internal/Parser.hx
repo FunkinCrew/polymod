@@ -2574,6 +2574,13 @@ class Parser
       b = new StringBuf();
     }
 
+    inline function isIdent(char:Int)
+    {
+      if (b.length <= 1 && char >= '0'.code && char <= '9'.code)
+        return false;
+      return idents[char];
+    }
+
     for (i in 0...str.length)
     {
       var c:Int = StringTools.fastCodeAt(str, i);
@@ -2592,7 +2599,7 @@ class Parser
             state = Expr(1);
             continue;
           }
-          else if (idents[c])
+          else if (isIdent(c))
           {
             state = Ident;
           }
@@ -2671,7 +2678,7 @@ class Parser
             }
           }
         case Ident:
-          if (!idents[c])
+          if (!isIdent(c))
           {
             pushBufId(i);
             if (c == '$'.code)
