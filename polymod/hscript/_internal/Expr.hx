@@ -69,10 +69,13 @@ enum Expr
   EComprehension(e:Expr, isMap:Bool);
   ENew(cl:String, params:Array<Expr>);
   EThrow(e:Expr);
-  ETry(e:Expr, catches:Array<{name:String, t:Null<CType>, e:Expr}>);
-  EObject(fl:Array<{name:String, e:Expr}>);
+  ETry(e:Expr, catches:Array<
+    {name:String, t:Null<CType>, e:Expr}>);
+  EObject(fl:Array<
+    {name:String, e:Expr}>);
   ETernary(cond:Expr, e1:Expr, e2:Expr);
-  ESwitch(e:Expr, cases:Array<{values:Array<Expr>, guard:Expr, expr:Expr}>, ?defaultExpr:Expr);
+  ESwitch(e:Expr, cases:Array<
+    {values:Array<Expr>, guard:Expr, expr:Expr}>, ?defaultExpr:Expr);
   EDoWhile(cond:Expr, e:Expr);
   EMeta(name:String, args:Array<Expr>, e:Expr);
   ECheckType(e:Expr, t:CType);
@@ -89,13 +92,15 @@ typedef Argument =
   ?value:Expr
 };
 
-typedef Metadata = Array<{name:String, params:Array<Expr>}>;
+typedef Metadata = Array<
+  {name:String, params:Array<Expr>}>;
 
 enum CType
 {
   CTPath(path:Array<String>, ?params:Array<CType>);
   CTFun(args:Array<CType>, ret:CType);
-  CTAnon(fields:Array<{name:String, t:CType, ?meta:Metadata}>);
+  CTAnon(fields:Array<
+    {name:String, t:CType, ?meta:Metadata}>);
   CTParent(t:CType);
   CTOpt(t:CType);
   CTNamed(n:String, t:CType);
@@ -215,7 +220,8 @@ typedef ModuleType =
 {
   var name:String;
   var ?pkg:Array<String>;
-  var params:{}; // TODO : not yet parsed
+  var params:
+    {}; // TODO : not yet parsed
   var meta:Metadata;
   var isPrivate:Bool;
 }
@@ -238,6 +244,12 @@ typedef ClassDecl =
   var implement:Array<CType>;
 
   /**
+   * The list of abstract fields of this scripted class.
+   * Only available for if this class is declared an abstract.
+   */
+  var abstractFields:Array<FieldDecl>;
+
+  /**
    * The static fields of the scripted class
    */
   var staticFields:Array<FieldDecl>;
@@ -256,6 +268,11 @@ typedef ClassDecl =
     If `true` the class is final and cannot be extended.
   **/
   var isFinal:Bool;
+
+  /**
+   * Whether this class is an abstract.
+   */
+  var isAbstract:Bool;
 
   /**
    * The classes imported by the scripted class
@@ -336,8 +353,8 @@ typedef ClassImport =
   var ?wildcard:Bool;
 
   /*
-  * Whether this import is a default import (used for precedence and overriding rules)
-  */
+   * Whether this import is a default import (used for precedence and overriding rules)
+   */
   var ?isDefault:Bool;
 }
 
@@ -409,6 +426,7 @@ enum FieldAccess
   ADynamic;
   AFinal;
   AMacro;
+  AAbstract;
 }
 
 enum FieldKind
@@ -434,7 +452,6 @@ typedef VarDecl =
   var type:Null<CType>;
   var isfinal:Null<Bool>;
 }
-
 
 /**
  * Defines the properties when it comes to access control (@:allow, @:access)
