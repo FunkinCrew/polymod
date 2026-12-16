@@ -5324,12 +5324,12 @@ class Interp
 
         var moduleImport:ClassImport =
         {
-          name: moduleType.name,
-          pkg: moduleType.pkg,
+          name: moduleTypeImport.name,
+          pkg: moduleTypeImport.pkg,
           fullPath: moduleImportFullPath
         }
 
-        if ((moduleType.pkg?.length ?? 0) == 0)
+        if ((moduleTypeImport.pkg?.length ?? 0) == 0)
         {
           tryImport(moduleType, moduleImport);
           continue;
@@ -5345,7 +5345,7 @@ class Interp
         }
       }
 
-      // Import native interfaces separately as those are not ModuleTypes
+      // Import native interfaces separately as those are not `ModuleType`
       for (fullInterfacePath in PolymodScriptClass.interfaceImpls.keys())
       {
         var fullPathSplit:Array<String> = fullInterfacePath.split('.');
