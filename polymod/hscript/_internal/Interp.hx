@@ -5834,9 +5834,9 @@ class Interp
         if (resolveImportedClass(classImport) && classImport.cls == null && classImport.enm == null && classImport.abs == null)
         {
           // Check if this is a scripted class.
-          if (_scriptClassDescriptors.exists(classImport.fullPath) || _scriptEnumDescriptors.exists(classImport.fullPath))
+          if (resolveImportedScriptClass(classImport))
           {
-            if (PolymodScriptClass.blacklistedScriptClasses.contains(classImport.fullPath) && !_scriptEnumDescriptors.exists(classImport.fullPath))
+            if (PolymodScriptClass.blacklistedScriptClasses.contains(classImport.fullPath))
             {
               validImports.set(classImport.name, null);
               continue;
