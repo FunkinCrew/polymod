@@ -1450,22 +1450,26 @@ class PolymodScriptClass
   }
 
   /**
-   * Checks if the class has a script function with the given name,
-   * which has been purged due to an uncaught exception when it was previously called.
-   * @param name
-   * @return Bool
+   * @param name The name of the function to check on this PolymodScriptClass.
+   * @return Whether the scripted function was purged due to an uncaught exception.
    */
   public function hasPurgedScriptFunction(name:String):Bool
   {
-    if (hasScriptFunction(name)) return false;
+    if (hasScriptFunction(name)) {
+      // The function exists and isn't purged.
+      return false;
+    }
 
-    // Make sure to ignore the cache, which the function was purged from.
-    final USE_CACHE:Bool = false;
+    // findField() includes fields and functions, and never gets purged.
     var field = findField(name);
-    if (field == null) return false;
+    if (field != null && field.kind.match(KFunction(_)))
+    {
+      // The function exists, but hasScriptFunction is false,
+      // so it must be a function that was purged.
+      return true;
+    }
 
-    var fn = findFunction(name, USE_CACHE);
-    return fn != null;
+    return false;
   }
 
   private var _c:ClassDecl;

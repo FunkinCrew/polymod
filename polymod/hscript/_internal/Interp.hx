@@ -2573,9 +2573,15 @@ class Interp
     var capturedFunctionName = this.currentFunction;
     var me = this;
 
+    // Set to true if this throws an uncaught exception.
+    var purged:Bool = false;
+
     // This CREATES a new function in memory, that we call later.
     var newFun:Dynamic = Reflect.makeVarArgs((args:Array<Dynamic>)->
     {
+      // Skip if this function threw an uncaught error previously.
+      if (purged) return null;
+
       if (args == null) args = [];
 
       validateArgumentCount(params, args, name);
@@ -2669,7 +2675,14 @@ class Interp
         }
         catch (err:Expr.Error)
         {
-          PolymodScriptClass.reportError(err, getClassFullyQualifiedName(), name);
+          var eFuncName = '$name.anonymous';
+          PolymodScriptClass.reportError(err, getClassFullyQualifiedName(), eFuncName);
+
+          // Purge this function...
+          purged = true;
+          // ...and the function that created it (ignore nested functions).
+          if (_proxy != null && capturedFunctionName != null) _proxy.purgeFunction(capturedFunctionName);
+
           r = null;
         }
         catch (err:Dynamic)
@@ -4652,7 +4665,7 @@ class Interp
   function inSuperChain(obj:Dynamic):Bool
   {
     if (obj == null) return false;
-    
+
     if (isHScriptedClass(obj)) obj = obj._asc;
 
     var objName:String = null;
