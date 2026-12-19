@@ -353,12 +353,22 @@ class Polymod
       return meta.modPath;
     });
 
+    var modIgnoreMap:Map<String, Array<String>> = new Map();
+    for (meta in sortedModsToLoad)
+    {
+      if (meta.id != null && meta.ignore != null && meta.ignore.length > 0)
+      {
+        modIgnoreMap.set(meta.id, meta.ignore);
+      }
+    }
+
     assetLibrary = PolymodAssetLibrary.build({
       framework: params.framework,
       modIds: sortedModIds,
       modDirs: sortedModPaths,
       parseRules: params.parseRules,
       ignoredFiles: params.ignoredFiles,
+      modIgnoreById: modIgnoreMap,
       customBackend: params.customBackend,
       extensionMap: params.extensionMap,
       frameworkParams: params.frameworkParams,
@@ -1715,6 +1725,11 @@ class ModMetadata
   public var metadata:Map<String, String>;
 
   /**
+   * Optional list of files or folders within this mod to exclude from loading.
+   */
+  public var ignore:Array<String>;
+
+  /**
    * A list of dependencies.
    * These other mods must be also be loaded in order for this mod to load,
    * and this mod must be loaded after the dependencies.
@@ -1814,10 +1829,14 @@ class ModMetadata
     Reflect.setField(json, 'api_version', apiVersion.toString());
     Reflect.setField(json, 'mod_version', modVersion.toString());
     Reflect.setField(json, 'license', license);
+    Reflect.setField(json, 'ignore', ignore);
     var meta = {};
-    for (key in metadata.keys())
+    if (metadata != null)
     {
-      Reflect.setField(meta, key, metadata.get(key));
+      for (key in metadata.keys())
+      {
+        Reflect.setField(meta, key, metadata.get(key));
+      }
     }
     Reflect.setField(json, 'metadata', meta);
     return Json.stringify(json, null, '    ');
@@ -1876,6 +1895,7 @@ class ModMetadata
       return null;
     }
     m.license = JsonHelp.str(json, 'license');
+    m.ignore = JsonHelp.arrStr(json, 'ignore');
     m.metadata = JsonHelp.mapStr(json, 'metadata');
 
     try
