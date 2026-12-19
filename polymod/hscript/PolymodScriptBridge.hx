@@ -1,9 +1,9 @@
 package polymod.hscript;
 
 import polymod.Polymod;
-import polymod.hscript._internal.PolymodAbstractScriptClass;
-import polymod.hscript._internal.PolymodScriptClass;
-import polymod.hscript._internal.PolymodStaticClassReference;
+import polymod.hscript._internal.types.PolymodAbstractScriptClass;
+import polymod.hscript._internal.types.PolymodScriptClass;
+import polymod.hscript._internal.types.reference.PolymodStaticClassReference;
 
 /**
  * Provides a bridge for interacting with script classes and their instances.
@@ -33,7 +33,9 @@ class PolymodScriptBridge
    * @param funcName The name of the function.
    * @return The script class to call the function on, or `null` to run the original function.
    */
-  public static function findOverride(asc:Dynamic, skipAscFrom:Null<Array<String>>, funcName:String):Dynamic
+  public static function findOverride(asc:Dynamic,
+    skipAscFrom:Null<Array<String>>,
+    funcName:String):Dynamic
   {
     if (skipAscFrom != null && skipAscFrom.contains(funcName)) return null;
 

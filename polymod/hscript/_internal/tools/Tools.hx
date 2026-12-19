@@ -20,9 +20,9 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
-package polymod.hscript._internal;
+package polymod.hscript._internal.tools;
 
-import polymod.hscript._internal.Expr;
+import polymod.hscript._internal.types.Expr;
 
 class Tools
 {
@@ -36,8 +36,7 @@ class Tools
       case EParent(e):
         f(e);
       case EBlock(el):
-        for (e in el)
-          f(e);
+        for (e in el) f(e);
       case EField(e, _):
         f(e);
       case EBinop(_, e1, e2):
@@ -47,8 +46,7 @@ class Tools
         f(e);
       case ECall(e, args):
         f(e);
-        for (a in args)
-          f(a);
+        for (a in args) f(a);
       case EIf(c, e1, e2):
         f(c);
         f(e1);
@@ -76,22 +74,18 @@ class Tools
         f(e);
         f(i);
       case EArrayDecl(el):
-        for (e in el)
-          f(e);
+        for (e in el) f(e);
       case EComprehension(e, _):
         f(e);
       case ENew(_, el):
-        for (e in el)
-          f(e);
+        for (e in el) f(e);
       case EThrow(e):
         f(e);
       case ETry(e, catches):
         f(e);
-        for (c in catches)
-          f(c.e);
+        for (c in catches) f(c.e);
       case EObject(fl):
-        for (fi in fl)
-          f(fi.e);
+        for (fi in fl) f(fi.e);
       case ETernary(c, e1, e2):
         f(c);
         f(e1);
@@ -100,14 +94,12 @@ class Tools
         f(e);
         for (c in cases)
         {
-          for (v in c.values)
-            f(v);
+          for (v in c.values) f(v);
           f(c.expr);
         }
         if (def != null) f(def);
       case EMeta(name, args, e):
-        if (args != null) for (a in args)
-          f(a);
+        if (args != null) for (a in args) f(a);
         f(e);
       case ECheckType(e, _):
         f(e);
@@ -136,41 +128,44 @@ class Tools
       case EIdent(v1):
         switch (e2)
         {
-          case EIdent(v2): return v1 == v2;
-          default: return false;
+          case EIdent(v2):
+            return v1 == v2;
+          default:
+            return false;
         }
       case EVar(n, t, e):
         switch (e2)
         {
           case EVar(n2, t2, e2):
             return n == n2 && t.equals(t2) && switchExprEquals(expr(e), expr(e2));
-          default: return false;
+          default:
+            return false;
         }
       case EFinal(n, t, e):
         switch (e2)
         {
           case EFinal(n2, t2, e2):
             return n == n2 && Type.enumEq(t, t2) && switchExprEquals(expr(e), expr(e2));
-          default: return false;
+          default:
+            return false;
         }
       case EParent(e):
         switch (e2)
         {
           case EParent(e2):
             return switchExprEquals(expr(e), expr(e2));
-          default: return false;
+          default:
+            return false;
         }
       case EBlock(e):
         switch (e2)
         {
           case EBlock(e2):
-            if (e.length != e2.length)
-              return false;
+            if (e.length != e2.length) return false;
 
             for (i in 0...e.length)
             {
-              if (!switchExprEquals(expr(e[i]), expr(e2[i])))
-                return false;
+              if (!switchExprEquals(expr(e[i]), expr(e2[i]))) return false;
             }
             return true;
           default:
@@ -292,34 +287,73 @@ class Tools
   {
     var edef = switch (expr(e))
     {
-      case EConst(_), EIdent(_), EBreak, EContinue, EEReg(_): expr(e);
-      case ECast(e, t): ECast(f(e), t);
-      case EVar(n, t, e): EVar(n, t, if (e != null) f(e) else null);
-      case EFinal(n, t, e): EFinal(n, t, if (e != null) f(e) else null);
-      case EParent(e): EParent(f(e));
-      case EBlock(el): EBlock([for (e in el) f(e)]);
-      case EField(e, fi): EField(f(e), fi);
-      case EBinop(op, e1, e2): EBinop(op, f(e1), f(e2));
-      case EUnop(op, pre, e): EUnop(op, pre, f(e));
-      case ECall(e, args): ECall(f(e), [for (a in args) f(a)]);
-      case EIf(c, e1, e2): EIf(f(c), f(e1), if (e2 != null) f(e2) else null);
-      case EWhile(c, e): EWhile(f(c), f(e));
-      case EDoWhile(c, e): EDoWhile(f(c), f(e));
-      case EFor(v, it, e): EFor(v, f(it), f(e));
-      case EForGen(it, e): EForGen(f(it), f(e));
-      case EFunction(args, e, name, t): EFunction(args, f(e), name, t);
-      case EReturn(e): EReturn(if (e != null) f(e) else null);
-      case EArray(e, i): EArray(f(e), f(i));
-      case EArrayDecl(el): EArrayDecl([for (e in el) f(e)]);
-      case EComprehension(e, isMap): EComprehension(f(e), isMap);
-      case ENew(cl, el): ENew(cl, [for (e in el) f(e)]);
-      case EThrow(e): EThrow(f(e));
-      case ETry(e, catches): ETry(f(e), [for (c in catches) {name: c.name, t: c.t, e: f(c.e)}]);
-      case EObject(fl): EObject([for (fi in fl) {name: fi.name, e: f(fi.e)}]);
-      case ETernary(c, e1, e2): ETernary(f(c), f(e1), f(e2));
-      case ESwitch(e, cases, def): ESwitch(f(e), [for (c in cases) {values: [for (v in c.values) f(v)], guard: (c.guard == null ? null : f(c.guard)), expr: f(c.expr)}], def == null ? null : f(def));
-      case EMeta(name, args, e): EMeta(name, args == null ? null : [for (a in args) f(a)], f(e));
-      case ECheckType(e, t): ECheckType(f(e), t);
+      case EConst(_), EIdent(_), EBreak, EContinue, EEReg(_):
+        expr(e);
+      case ECast(e, t):
+        ECast(f(e), t);
+      case EVar(n, t, e):
+        EVar(n, t, if (e != null) f(e) else null);
+      case EFinal(n, t, e):
+        EFinal(n, t, if (e != null) f(e) else null);
+      case EParent(e):
+        EParent(f(e));
+      case EBlock(el):
+        EBlock([for (e in el) f(e)]);
+      case EField(e, fi):
+        EField(f(e), fi);
+      case EBinop(op, e1, e2):
+        EBinop(op, f(e1), f(e2));
+      case EUnop(op, pre, e):
+        EUnop(op, pre, f(e));
+      case ECall(e, args):
+        ECall(f(e), [for (a in args) f(a)]);
+      case EIf(c, e1, e2):
+        EIf(f(c), f(e1), if (e2 != null) f(e2) else null);
+      case EWhile(c, e):
+        EWhile(f(c), f(e));
+      case EDoWhile(c, e):
+        EDoWhile(f(c), f(e));
+      case EFor(v, it, e):
+        EFor(v, f(it), f(e));
+      case EForGen(it, e):
+        EForGen(f(it), f(e));
+      case EFunction(args, e, name, t):
+        EFunction(args, f(e), name, t);
+      case EReturn(e):
+        EReturn(if (e != null) f(e) else null);
+      case EArray(e, i):
+        EArray(f(e), f(i));
+      case EArrayDecl(el):
+        EArrayDecl([for (e in el) f(e)]);
+      case EComprehension(e, isMap):
+        EComprehension(f(e), isMap);
+      case ENew(cl, el):
+        ENew(cl, [for (e in el) f(e)]);
+      case EThrow(e):
+        EThrow(f(e));
+      case ETry(e, catches):
+        ETry(f(e), [for (c in catches) {
+          name: c.name,
+          t: c.t,
+          e: f(c.e)
+        }]);
+      case EObject(fl):
+        EObject([for (fi in fl) {
+          name: fi.name,
+          e: f(fi.e)
+        }]);
+      case ETernary(c, e1, e2):
+        ETernary(f(c), f(e1), f(e2));
+      case ESwitch(e, cases, def):
+        ESwitch(f(e), [for (c in cases) {
+          values: [for (v in c.values) f(v)],
+          guard: (c.guard == null ? null : f(c.guard)),
+          expr: f(c.expr)
+        }], def == null ? null : f(def));
+      case EMeta(name, args, e):
+        EMeta(name, args == null ? null : [for (a in args) f(a)], f(e));
+      case ECheckType(e, t):
+        ECheckType(f(e), t);
     }
     return mk(edef, e);
   }
@@ -382,10 +416,14 @@ class Tools
   {
     var result:CType = switch (t)
     {
-      case CTParent(t): t;
-      case CTNamed(_, t): t;
-      case CTOpt(t): t;
-      default: t;
+      case CTParent(t):
+        t;
+      case CTNamed(_, t):
+        t;
+      case CTOpt(t):
+        t;
+      default:
+        t;
     }
     if (!once && result != t) result = follow(result);
     return result;
