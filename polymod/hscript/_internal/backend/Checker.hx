@@ -1,7 +1,8 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.backend;
 
-import polymod.hscript._internal.Expr;
-import polymod.hscript._internal.Parser;
+import polymod.hscript._internal.types.Expr;
+import polymod.hscript._internal.backend.Parser;
+import polymod.hscript._internal.tools.Tools;
 
 /**
   This is a special type that can be used in API.
@@ -11,7 +12,8 @@ typedef TypeCheck<Real, Script> = Real;
 
 enum TType
 {
-  TMono(r:{r:TType});
+  TMono(r:
+    {r:TType});
   TVoid;
   TInt;
   TFloat;
@@ -24,8 +26,10 @@ enum TType
   TEnum(e:CEnum, args:Array<TType>);
   TType(t:CTypedef, args:Array<TType>);
   TAbstract(a:CAbstract, args:Array<TType>);
-  TFun(args:Array<{name:String, opt:Bool, t:TType}>, ret:TType);
-  TAnon(fields:Array<{name:String, opt:Bool, t:TType}>);
+  TFun(args:Array<
+    {name:String, opt:Bool, t:TType}>, ret:TType);
+  TAnon(fields:Array<
+    {name:String, opt:Bool, t:TType}>);
   TLazy(f:Void->TType);
 }
 
@@ -45,7 +49,8 @@ enum CTypedecl
   CTAbstract(a:CAbstract);
 }
 
-typedef CMetadata = Array<{name:String, params:Null<Array<Expr>>}>;
+typedef CMetadata = Array<
+  {name:String, params:Null<Array<Expr>>}>;
 
 typedef CNamedType =
 {
@@ -79,7 +84,12 @@ typedef CField =
 typedef CEnum =
 {
   > CNamedType,
-  var constructors:Array<{name:String, ?args:Array<{name:String, opt:Bool, t:TType}>}>;
+  var constructors:Array<
+    {
+      name:String,
+      ?args:Array<
+        {name:String, opt:Bool, t:TType}>
+    }>;
 }
 
 typedef CTypedef =
@@ -108,7 +118,7 @@ class Completion
   }
 }
 
-@:allow(polymod.hscript._internal.Checker)
+@:allow(polymod.hscript._internal.backend.Checker)
 class CheckerTypes
 {
   var types:Map<String, CTypedecl> = new Map();
@@ -132,22 +142,19 @@ class CheckerTypes
     var types = new haxe.rtti.XmlParser();
     types.process(api, "");
     var todo = [];
-    for (v in types.root)
-      addXmlType(v, todo);
-    for (f in todo)
-      f();
+    for (v in types.root) addXmlType(v, todo);
+    for (f in todo) f();
     t_string = getType("String");
   }
 
   public function defineClass(name:String, ?ct:CClass)
   {
-    if (ct == null) ct =
-      {
-        name: name,
-        fields: [],
-        statics: [],
-        params: [],
-      };
+    if (ct == null) ct = {
+      name: name,
+      fields: [],
+      statics: [],
+      params: [],
+    };
     types.set(name, CTClass(ct));
     return ct;
   }
@@ -157,29 +164,26 @@ class CheckerTypes
     switch (x)
     {
       case TPackage(name, full, subs):
-        for (s in subs)
-          addXmlType(s, todo);
+        for (s in subs) addXmlType(s, todo);
       case TClassdecl(c):
         if (types.exists(c.path)) return;
-        var cl:CClass =
-          {
-            name: c.path,
-            params: [],
-            fields: new Map(),
-            statics: new Map(),
-          };
+        var cl:CClass = {
+          name: c.path,
+          params: [],
+          fields: new Map(),
+          statics: new Map(),
+        };
         addMeta(c, cl);
         if (c.isInterface) cl.isInterface = true;
-        for (p in c.params)
-          cl.params.push(TParam(p));
-        todo.push(function() {
+        for (p in c.params) cl.params.push(TParam(p));
+        todo.push(function()
+        {
           localParams = [for (t in cl.params) c.path + "." + Checker.typeStr(t) => t];
           if (c.superClass != null) cl.superClass = getType(c.superClass.path, [for (t in c.superClass.params) makeXmlType(t)]);
           if (c.interfaces != null)
           {
             cl.interfaces = [];
-            for (i in c.interfaces)
-              cl.interfaces.push(getType(i.path, [for (t in i.params) makeXmlType(t)]));
+            for (i in c.interfaces) cl.interfaces.push(getType(i.path, [for (t in i.params) makeXmlType(t)]));
           }
           var pkeys = [];
           function initField(f:haxe.rtti.CType.ClassField, fields)
@@ -191,15 +195,14 @@ class CheckerTypes
               if (m.name == ":noScript") return;
               if (m.name == ":noCompletion") complete = false;
             }
-            var fl:CField =
-              {
-                isPublic: f.isPublic,
-                canWrite: f.set.match(RNormal | RCall(_) | RDynamic),
-                complete: complete,
-                params: [],
-                name: f.name,
-                t: null
-              };
+            var fl:CField = {
+              isPublic: f.isPublic,
+              canWrite: f.set.match(RNormal | RCall(_) | RDynamic),
+              complete: complete,
+              params: [],
+              name: f.name,
+              t: null
+            };
             for (p in f.params)
             {
               var pt = TParam(p);
@@ -212,8 +215,10 @@ class CheckerTypes
             if (f.meta != null && f.meta.length > 0)
             {
               fl.meta = [];
-              for (m in f.meta)
-                fl.meta.push({name: m.name, params: [for (p in m.params) try parser.parseString(p) catch (e:hscript.Expr.Error) null]});
+              for (m in f.meta) fl.meta.push({
+                name: m.name,
+                params: [for (p in m.params) try parser.parseString(p) catch (e:hscript.Error) null]
+              });
             }
             while (pkeys.length > 0)
               localParams.remove(pkeys.pop());
@@ -221,43 +226,45 @@ class CheckerTypes
             else
               fields.set(f.name, fl);
           }
-          for (f in c.fields)
-            initField(f, cl.fields);
-          for (f in c.statics)
-            initField(f, cl.statics);
+          for (f in c.fields) initField(f, cl.fields);
+          for (f in c.statics) initField(f, cl.statics);
           localParams = null;
         });
         types.set(cl.name, CTClass(cl));
       case TEnumdecl(e):
         if (types.exists(e.path)) return;
-        var en:CEnum =
-          {
-            name: e.path,
-            params: [],
-            constructors: [],
-          };
+        var en:CEnum = {
+          name: e.path,
+          params: [],
+          constructors: [],
+        };
         addMeta(e, en);
-        for (p in e.params)
-          en.params.push(TParam(p));
-        todo.push(function() {
+        for (p in e.params) en.params.push(TParam(p));
+        todo.push(function()
+        {
           localParams = [for (t in en.params) e.path + "." + Checker.typeStr(t) => t];
-          for (c in e.constructors)
-            en.constructors.push({name: c.name, args: c.args == null ? null : [for (a in c.args) {name: a.name, opt: a.opt, t: makeXmlType(a.t)}]});
+          for (c in e.constructors) en.constructors.push({
+            name: c.name,
+            args: c.args == null ? null : [for (a in c.args) {
+              name: a.name,
+              opt: a.opt,
+              t: makeXmlType(a.t)
+            }]
+          });
           localParams = null;
         });
         types.set(en.name, CTEnum(en));
       case TTypedecl(t):
         if (types.exists(t.path)) return;
-        var td:CTypedef =
-          {
-            name: t.path,
-            params: [],
-            t: null,
-          };
-        for (p in t.params)
-          td.params.push(TParam(p));
+        var td:CTypedef = {
+          name: t.path,
+          params: [],
+          t: null,
+        };
+        for (p in t.params) td.params.push(TParam(p));
         if (t.path == "hscript.TypeCheck") td.params.reverse();
-        todo.push(function() {
+        todo.push(function()
+        {
           localParams = [for (pt in td.params) t.path + "." + Checker.typeStr(pt) => pt];
           td.t = makeXmlType(t.type);
           localParams = null;
@@ -265,24 +272,21 @@ class CheckerTypes
         types.set(t.path, CTTypedef(td));
       case TAbstractdecl(a):
         if (types.exists(a.path)) return;
-        var ta:CAbstract =
-          {
-            name: a.path,
-            params: [],
-            t: null,
-            from: [],
-            to: [],
-          };
+        var ta:CAbstract = {
+          name: a.path,
+          params: [],
+          t: null,
+          from: [],
+          to: [],
+        };
         addMeta(a, ta);
-        for (p in a.params)
-          ta.params.push(TParam(p));
-        todo.push(function() {
+        for (p in a.params) ta.params.push(TParam(p));
+        todo.push(function()
+        {
           localParams = [for (t in ta.params) a.path + "." + Checker.typeStr(t) => t];
           ta.t = makeXmlType(a.athis);
-          for (f in a.from)
-            if (f.field == null) ta.from.push(makeXmlType(f.t));
-          for (t in a.to)
-            if (t.field == null) ta.to.push(makeXmlType(t.t));
+          for (f in a.from) if (f.field == null) ta.from.push(makeXmlType(f.t));
+          for (t in a.to) if (t.field == null) ta.to.push(makeXmlType(t.t));
           localParams = null;
         });
         types.set(a.path, CTAbstract(ta));
@@ -293,34 +297,49 @@ class CheckerTypes
   {
     if (src.meta == null || src.meta.length == 0) return;
     to.meta = [];
-    for (m in src.meta)
-      to.meta.push({name: m.name, params: [for (p in m.params) try parser.parseString(p) catch (e:hscript.Expr.Error) null]});
+    for (m in src.meta) to.meta.push({
+      name: m.name,
+      params: [for (p in m.params) try parser.parseString(p) catch (e:hscript.Error) null]
+    });
   }
 
   function makeXmlType(t:haxe.rtti.CType.CType):TType
   {
     return switch (t)
     {
-      case CUnknown: TUnresolved("Unknown");
-      case CEnum(name, params): getType(name, [for (t in params) makeXmlType(t)]);
-      case CClass(name, params): getType(name, [for (t in params) makeXmlType(t)]);
-      case CTypedef(name, params): getType(name, [for (t in params) makeXmlType(t)]);
-      case CFunction(args, ret): TFun([for (a in args) {name: a.name, opt: a.opt, t: makeXmlType(a.t)}], makeXmlType(ret));
+      case CUnknown:
+        TUnresolved("Unknown");
+      case CEnum(name, params):
+        getType(name, [for (t in params) makeXmlType(t)]);
+      case CClass(name, params):
+        getType(name, [for (t in params) makeXmlType(t)]);
+      case CTypedef(name, params):
+        getType(name, [for (t in params) makeXmlType(t)]);
+      case CFunction(args, ret):
+        TFun([for (a in args) {
+          name: a.name,
+          opt: a.opt,
+          t: makeXmlType(a.t)
+        }], makeXmlType(ret));
       case CAnonymous(fields):
         inline function isOpt(m:haxe.rtti.CType.MetaData)
         {
           if (m == null) return false;
           var b = false;
-          for (m in m)
-            if (m.name == ":optional")
-            {
-              b = true;
-              break;
-            }
+          for (m in m) if (m.name == ":optional")
+          {
+            b = true;
+            break;
+          }
           return b;
         }
-        TAnon([for (f in fields) {name: f.name, t: makeXmlType(f.type), opt: isOpt(f.meta)}]);
-      case CDynamic(t): TDynamic;
+        TAnon([for (f in fields) {
+          name: f.name,
+          t: makeXmlType(f.type),
+          opt: isOpt(f.meta)
+        }]);
+      case CDynamic(t):
+        TDynamic;
       case CAbstract(name, params):
         switch (name)
         {
@@ -368,11 +387,16 @@ class CheckerTypes
     if (args == null) args = [];
     return switch (t)
     {
-      case CTClass(c): TInst(c, args);
-      case CTEnum(e): TEnum(e, args);
-      case CTTypedef(t): TType(t, args);
-      case CTAbstract(a): TAbstract(a, args);
-      case CTAlias(t): t;
+      case CTClass(c):
+        TInst(c, args);
+      case CTEnum(e):
+        TEnum(e, args);
+      case CTTypedef(t):
+        TType(t, args);
+      case CTAbstract(a):
+        TAbstract(a, args);
+      case CTAlias(t):
+        t;
     }
   }
 }
@@ -405,18 +429,19 @@ class Checker
     if (params == null) params = [for (p in cl.params) makeMono()];
     while (true)
     {
-      for (f in cl.fields)
-        if (f.isPublic || allowPrivate) setGlobal(f.name, f.params.length == 0 ? f.t : TLazy(function() {
-          var t = apply(f.t, f.params, [for (i in 0...f.params.length) makeMono()]);
-          return apply(t, cl.params, params);
-        }));
+      for (f in cl.fields) if (f.isPublic || allowPrivate) setGlobal(f.name, f.params.length == 0 ? f.t : TLazy(function()
+      {
+        var t = apply(f.t, f.params, [for (i in 0...f.params.length) makeMono()]);
+        return apply(t, cl.params, params);
+      }));
       if (cl.superClass == null) break;
       cl = switch (cl.superClass)
       {
         case TInst(csup, pl):
           params = [for (p in pl) apply(p, cl.params, params)];
           csup;
-        default: throw "assert";
+        default:
+          throw "assert";
       }
     }
   }
@@ -448,14 +473,16 @@ class Checker
 
   function typeArgs(args:Array<Argument>, pos:Expr)
   {
-    return [
-      for (i in 0...args.length)
+    return[for (i in 0...args.length)
+    {
+      var a = args[i];
+      var at = a.t == null ? makeMono() : makeType(a.t, pos);
       {
-        var a = args[i];
-        var at = a.t == null ? makeMono() : makeType(a.t, pos);
-        {name: a.name, opt: a.opt, t: at};
-      }
-    ];
+        name: a.name,
+        opt: a.opt,
+        t: at
+      };
+    }];
   }
 
   public function check(expr:Expr, ?withType:WithType, ?isCompletion = false)
@@ -477,8 +504,10 @@ class Checker
           {
             switch (edef(e))
             {
-              case EMeta(_, _, e2): e = e2;
-              default: break;
+              case EMeta(_, _, e2):
+                e = e2;
+              default:
+                break;
             }
           }
           switch (edef(e))
@@ -487,20 +516,19 @@ class Checker
               var tret = ret == null ? makeMono() : makeType(ret, e);
               var ft = TFun(typeArgs(args, e), tret);
               locals.set(name, ft);
-              delayed.push(function() {
+              delayed.push(function()
+              {
                 currentFunType = ft;
                 typeExpr(e, NoValue);
                 return ft;
               });
             default:
-              for (f in delayed)
-                f();
+              for (f in delayed) f();
               delayed = [];
               if (el[el.length - 1] == e) last = typeExpr(e, withType); else typeExpr(e, NoValue);
           }
         }
-        for (f in delayed)
-          last = f();
+        for (f in delayed) last = f();
         return last;
       default:
     }
@@ -525,7 +553,7 @@ class Checker
 
   function saveLocals()
   {
-    return [for (k in locals.keys()) k => locals.get(k)];
+    return[for (k in locals.keys()) k => locals.get(k)];
   }
 
   function makeType(t:CType, e:Expr):Null<TType>
@@ -542,9 +570,17 @@ class Checker
         return ct;
       case CTFun(args, ret):
         var i = 0;
-        return TFun([for (a in args) {name: "p" + (i++), opt: false, t: makeType(a, e)}], makeType(ret, e));
+        return TFun([for (a in args) {
+          name: "p" + (i++),
+          opt: false,
+          t: makeType(a, e)
+        }], makeType(ret, e));
       case CTAnon(fields):
-        return TAnon([for (f in fields) {name: f.name, opt: false, t: makeType(f.t, e)}]);
+        return TAnon([for (f in fields) {
+          name: f.name,
+          opt: false,
+          t: makeType(f.t, e)
+        }]);
       case CTParent(t):
         return makeType(t, e);
       case CTNamed(n, t):
@@ -559,25 +595,31 @@ class Checker
 
   public static function typeStr(t:TType)
   {
-    inline function makeArgs(args:Array<TType>)
-      return args.length == 0 ? "" : "<" + [for (t in args) typeStr(t)].join(",") + ">";
+    inline function makeArgs(args:Array<TType>) return args.length == 0 ? "" : "<" +[for (t in args) typeStr(t)].join(",") + ">";
     return switch (t)
     {
-      case TMono(r): r.r == null ? "Unknown" : typeStr(r.r);
-      case TInst(c, args): c.name + makeArgs(args);
-      case TEnum(e, args): e.name + makeArgs(args);
+      case TMono(r):
+        r.r == null ? "Unknown" : typeStr(r.r);
+      case TInst(c, args):
+        c.name + makeArgs(args);
+      case TEnum(e, args):
+        e.name + makeArgs(args);
       case TType(t, args):
         if (t.name == "hscript.TypeCheck") typeStr(args[1]); else t.name + makeArgs(args);
-      case TAbstract(a, args): a.name + makeArgs(args);
-      case TFun(args, ret): "(" + [
-          for (a in args)
-            (a.opt ? "?" : "") + (a.name == "" ? "" : a.name + ":") + typeStr(a.t)
-        ].join(", ") + ") -> " + typeStr(ret);
-      case TAnon(fields): "{" + [for (f in fields) (f.opt ? "?" : "") + f.name + ":" + typeStr(f.t)].join(", ") + "}";
-      case TParam(name): name;
-      case TNull(t): "Null<" + typeStr(t) + ">";
-      case TUnresolved(name): "?" + name;
-      default: t.getName().substr(1);
+      case TAbstract(a, args):
+        a.name + makeArgs(args);
+      case TFun(args, ret):
+        "(" +[for (a in args) (a.opt ? "?" : "") + (a.name == "" ? "" : a.name + ":") + typeStr(a.t)].join(", ") + ") -> " + typeStr(ret);
+      case TAnon(fields):
+        "{" +[for (f in fields) (f.opt ? "?" : "") + f.name + ":" + typeStr(f.t)].join(", ") + "}";
+      case TParam(name):
+        name;
+      case TNull(t):
+        "Null<" + typeStr(t) + ">";
+      case TUnresolved(name):
+        "?" + name;
+      default:
+        t.getName().substr(1);
     }
   }
 
@@ -590,15 +632,12 @@ class Checker
       case TNull(t):
         callb(t);
       case TInst(_, tl), TAbstract(_, tl), TEnum(_, tl), TType(_, tl):
-        for (t in tl)
-          callb(t);
+        for (t in tl) callb(t);
       case TFun(args, ret):
-        for (t in args)
-          callb(t.t);
+        for (t in args) callb(t.t);
         callb(ret);
       case TAnon(fl):
-        for (f in fl)
-          callb(f.t);
+        for (f in fl) callb(f.t);
       case TLazy(f):
         callb(f());
       default:
@@ -614,26 +653,24 @@ class Checker
         if (r.r == null) return false;
         return linkLoop(a, r.r);
       case TEnum(_, tl), TInst(_, tl), TType(_, tl), TAbstract(_, tl):
-        for (t in tl)
-          if (linkLoop(a, t)) return true;
+        for (t in tl) if (linkLoop(a, t)) return true;
         return false;
       case TFun(args, ret):
-        for (arg in args)
-          if (linkLoop(a, arg.t)) return true;
+        for (arg in args) if (linkLoop(a, arg.t)) return true;
         return linkLoop(a, ret);
       case TDynamic:
         if (t == TDynamic) return false;
         return linkLoop(a, TDynamic);
       case TAnon(fl):
-        for (f in fl)
-          if (linkLoop(a, f.t)) return true;
+        for (f in fl) if (linkLoop(a, f.t)) return true;
         return false;
       default:
         return false;
     }
   }
 
-  function link(a:TType, b:TType, r:{r:TType})
+  function link(a:TType, b:TType, r:
+    {r:TType})
   {
     if (linkLoop(a, b)) return follow(b) == a;
     if (b == TDynamic) return true;
@@ -663,24 +700,20 @@ class Checker
         }
         return typeEq(t1, r.r);
       case [TType(t1, pl1), TType(t2, pl2)] if (t1 == t2):
-        for (i in 0...pl1.length)
-          if (!typeEq(pl1[i], pl2[i])) return false;
+        for (i in 0...pl1.length) if (!typeEq(pl1[i], pl2[i])) return false;
         return true;
       case [TType(t1, pl1), _]:
         return typeEq(apply(t1.t, t1.params, pl1), t2);
       case [_, TType(t2, pl2)]:
         return typeEq(t1, apply(t2.t, t2.params, pl2));
       case [TInst(cl1, pl1), TInst(cl2, pl2)] if (cl1 == cl2):
-        for (i in 0...pl1.length)
-          if (!typeEq(pl1[i], pl2[i])) return false;
+        for (i in 0...pl1.length) if (!typeEq(pl1[i], pl2[i])) return false;
         return true;
       case [TEnum(e1, pl1), TEnum(e2, pl2)] if (e1 == e2):
-        for (i in 0...pl1.length)
-          if (!typeEq(pl1[i], pl2[i])) return false;
+        for (i in 0...pl1.length) if (!typeEq(pl1[i], pl2[i])) return false;
         return true;
       case [TAbstract(a1, pl1), TAbstract(a2, pl2)] if (a1 == a2):
-        for (i in 0...pl1.length)
-          if (!typeEq(pl1[i], pl2[i])) return false;
+        for (i in 0...pl1.length) if (!typeEq(pl1[i], pl2[i])) return false;
         return true;
       case [TNull(t1), TNull(t2)]:
         return typeEq(t1, t2);
@@ -689,13 +722,11 @@ class Checker
       case [_, TNull(t2)]:
         return typeEq(t1, t2);
       case [TFun(args1, r1), TFun(args2, r2)] if (args1.length == args2.length):
-        for (i in 0...args1.length)
-          if (!typeEq(args1[i].t, args2[i].t)) return false;
+        for (i in 0...args1.length) if (!typeEq(args1[i].t, args2[i].t)) return false;
         return typeEq(r1, r2);
       case [TAnon(a1), TAnon(a2)] if (a1.length == a2.length):
         var m = new Map();
-        for (f in a2)
-          m.set(f.name, f);
+        for (f in a2) m.set(f.name, f);
         for (f1 in a1)
         {
           var f2 = m.get(f1.name);
@@ -754,8 +785,7 @@ class Checker
         if (a2.length == 0) // always unify with {}
           return true;
         var m = new Map();
-        for (f in a1)
-          m.set(f.name, f);
+        for (f in a1) m.set(f.name, f);
         for (f2 in a2)
         {
           var f1 = m.get(f2.name);
@@ -786,15 +816,16 @@ class Checker
           }
           switch (cl1.superClass)
           {
-            case null: return false;
+            case null:
+              return false;
             case TInst(c, args):
               pl1 = [for (a in args) apply(a, cl1.params, pl1)];
               cl1 = c;
-            default: throw "assert";
+            default:
+              throw "assert";
           }
         }
-        for (i in 0...pl1.length)
-          if (!typeEq(pl1[i], pl2[i])) return false;
+        for (i in 0...pl1.length) if (!typeEq(pl1[i], pl2[i])) return false;
         return true;
       case [TInst(cl1, pl1), TAnon(fl)]:
         for (i in 0...fl.length)
@@ -809,8 +840,10 @@ class Checker
             if (cl.superClass == null) return false;
             cl = switch (cl.superClass)
             {
-              case TInst(c, _): c;
-              default: throw "assert";
+              case TInst(c, _):
+                c;
+              default:
+                throw "assert";
             }
           }
           if (!typeEq(apply(f1.t, cl1.params, pl1), f2.t)) return false;
@@ -818,7 +851,12 @@ class Checker
         return true;
       case [TInt, TFloat]:
         return true;
-      case [TFun(_), TAbstract({name: "haxe.Function"}, _)]:
+      case [
+        TFun(_),
+        TAbstract({
+          name: "haxe.Function"
+        }, _)
+      ]:
         return true;
       case [_, TAbstract(a, args)]:
         for (ft in a.from)
@@ -847,8 +885,7 @@ class Checker
     if (args.length != params.length) throw "Invalid number of type parameters";
     if (args.length == 0) return t;
     var subst = new Map();
-    for (i in 0...params.length)
-      subst.set(params[i], args[i]);
+    for (i in 0...params.length) subst.set(params[i], args[i]);
     function map(t:TType)
     {
       var st = subst.get(t);
@@ -880,9 +917,17 @@ class Checker
       case TAbstract(a, args):
         return TAbstract(a, [for (t in args) f(t)]);
       case TFun(args, ret):
-        return TFun([for (a in args) {name: a.name, opt: a.opt, t: f(a.t)}], f(ret));
+        return TFun([for (a in args) {
+          name: a.name,
+          opt: a.opt,
+          t: f(a.t)
+        }], f(ret));
       case TAnon(fields):
-        return TAnon([for (af in fields) {name: af.name, opt: af.opt, t: f(af.t)}]);
+        return TAnon([for (af in fields) {
+          name: af.name,
+          opt: af.opt,
+          t: f(af.t)
+        }]);
       case TLazy(l):
         return f(l());
     }
@@ -892,15 +937,21 @@ class Checker
   {
     return switch (t)
     {
-      case TMono(r): if (r.r != null) follow(r.r) else t;
-      case TType(t, args): follow(apply(t.t, t.params, args));
-      case TNull(t): follow(t);
-      case TLazy(f): follow(f());
-      default: t;
+      case TMono(r):
+        if (r.r != null) follow(r.r) else t;
+      case TType(t, args):
+        follow(apply(t.t, t.params, args));
+      case TNull(t):
+        follow(t);
+      case TLazy(f):
+        follow(f());
+      default:
+        t;
     }
   }
 
-  public function getFields(t:TType):Array<{name:String, t:TType}>
+  public function getFields(t:TType):Array<
+    {name:String, t:TType}>
   {
     var fields = [];
     switch (follow(t))
@@ -919,14 +970,19 @@ class Checker
               t = unasync(t);
               name = name.substr(2);
             }
-            fields.push({name: name, t: t});
+            fields.push({
+              name: name,
+              t: t
+            });
           }
           if (c.isInterface && c.interfaces != null)
           {
             for (i in c.interfaces)
             {
-              for (f in getFields(i))
-                fields.push({name: f.name, t: map(f.t)});
+              for (f in getFields(i)) fields.push({
+                name: f.name,
+                t: map(f.t)
+              });
             }
           }
           if (c.superClass == null) break;
@@ -941,10 +997,15 @@ class Checker
           }
         }
       case TAnon(fl):
-        for (f in fl)
-          fields.push({name: f.name, t: f.t});
+        for (f in fl) fields.push({
+          name: f.name,
+          t: f.t
+        });
       case TFun(args, ret):
-        if (isCompletion) fields.push({name: "bind", t: TFun(args, TVoid)});
+        if (isCompletion) fields.push({
+          name: "bind",
+          t: TFun(args, TVoid)
+        });
       default:
     }
     return fields;
@@ -962,15 +1023,14 @@ class Checker
           if (cf != null)
           {
             var isPublic = true; // consider a_ prefixed as script specific
-            cf =
-              {
-                isPublic: isPublic,
-                canWrite: false,
-                params: cf.params,
-                name: cf.name,
-                t: unasync(cf.t),
-                complete: cf.complete
-              };
+            cf = {
+              isPublic: isPublic,
+              canWrite: false,
+              params: cf.params,
+              name: cf.name,
+              t: unasync(cf.t),
+              complete: cf.complete
+            };
             if (cf.t == null) cf = null;
           }
         }
@@ -997,8 +1057,7 @@ class Checker
       case TDynamic:
         return makeMono();
       case TAnon(fields):
-        for (af in fields)
-          if (af.name == f) return af.t;
+        for (af in fields) if (af.name == f) return af.t;
         return null;
       default:
         return null;
@@ -1013,7 +1072,8 @@ class Checker
         var rargs = args.copy();
         switch (follow(rargs.shift().t))
         {
-          case TFun([r], _): return TFun(rargs, r.t);
+          case TFun([r], _):
+            return TFun(rargs, r.t);
           default:
         }
       default:
@@ -1030,14 +1090,24 @@ class Checker
 
   function makeMono()
   {
-    return TMono({r: null});
+    return TMono({
+      r: null
+    });
   }
 
   function makeIterator(t):TType
   {
     return TAnon([
-      {name: "next", opt: false, t: TFun([], t)},
-      {name: "hasNext", opt: false, t: TFun([], TBool)}
+      {
+        name: "next",
+        opt: false,
+        t: TFun([], t)
+      },
+      {
+        name: "hasNext",
+        opt: false,
+        t: TFun([], TBool)
+      }
     ]);
   }
 
@@ -1059,7 +1129,9 @@ class Checker
   function isString(t:TType)
   {
     t = follow(t);
-    return t.match(TInst({name: "String"}, _));
+    return t.match(TInst({
+      name: "String"
+    }, _));
   }
 
   function onCompletion(expr:Expr, t:TType)
@@ -1084,17 +1156,22 @@ class Checker
   {
     if (expr == null && isCompletion) return switch (withType)
     {
-      case WithType(t): t;
-      default: TDynamic;
+      case WithType(t):
+        t;
+      default:
+        TDynamic;
     }
     switch (edef(expr))
     {
       case EConst(c):
         return switch (c)
         {
-          case CInt(_): TInt;
-          case CFloat(_): TFloat;
-          case CString(_): types.t_string;
+          case CInt(_):
+            TInt;
+          case CFloat(_):
+            TFloat;
+          case CString(_):
+            types.t_string;
         }
       case EIdent(v):
         var l = locals.get(v);
@@ -1104,8 +1181,10 @@ class Checker
         {
           return switch (g)
           {
-            case TLazy(f): f();
-            default: g;
+            case TLazy(f):
+              f();
+            default:
+              g;
           }
         }
         if (allowAsync)
@@ -1126,16 +1205,15 @@ class Checker
             switch (withType)
             {
               case WithType(et = TEnum(e, args)):
-                for (c in e.constructors)
-                  if (c.name == v)
+                for (c in e.constructors) if (c.name == v)
+                {
+                  if (onTopDownEnum(e, v))
                   {
-                    if (onTopDownEnum(e, v))
-                    {
-                      var ct = c.args == null ? et : TFun(c.args, et);
-                      return apply(ct, e.params, args);
-                    }
-                    break;
+                    var ct = c.args == null ? et : TFun(c.args, et);
+                    return apply(ct, e.params, args);
                   }
+                  break;
+                }
               default:
             }
             if (isCompletion) return TDynamic;
@@ -1144,8 +1222,7 @@ class Checker
       case EBlock(el):
         var t = TVoid;
         var locals = saveLocals();
-        for (e in el)
-          t = typeExpr(e, e == el[el.length - 1] ? withType : NoValue);
+        for (e in el) t = typeExpr(e, e == el[el.length - 1] ? withType : NoValue);
         this.locals = locals;
         return t;
       case EVar(n, t, init):
@@ -1187,8 +1264,10 @@ class Checker
         }
         var ft = typeExpr(e, switch ([edef(e), withType])
         {
-          case [EIdent(_), WithType(TEnum(_))]: withType;
-          default: Value;
+          case [EIdent(_), WithType(TEnum(_))]:
+            withType;
+          default:
+            Value;
         });
         switch (follow(ft))
         {
@@ -1204,12 +1283,10 @@ class Checker
               var t = typeExpr(params[i], a == null ? Value : WithType(a.t));
               unify(t, a.t, params[i]);
             }
-            for (i in params.length...args.length)
-              if (!args[i].opt) error("Missing argument " + args[i].name + ":" + typeStr(args[i].t), expr);
+            for (i in params.length...args.length) if (!args[i].opt) error("Missing argument " + args[i].name + ":" + typeStr(args[i].t), expr);
             return ret;
           case TDynamic:
-            for (p in params)
-              typeExpr(p, Value);
+            for (p in params) typeExpr(p, Value);
             return makeMono();
           default:
             error(typeStr(ft) + " cannot be called", e);
@@ -1243,21 +1320,27 @@ class Checker
         {
           case WithType(follow(_) => TAnon(tfields)) if (tfields.length > 0):
             var map = [for (f in tfields) f.name => f];
-            return TAnon([
-              for (f in fl)
+            return TAnon([for (f in fl)
+            {
+              var ft = map.get(f.name);
+              var ft = if (ft == null)
               {
-                var ft = map.get(f.name);
-                var ft = if (ft == null)
-                {
-                  error("Extra field " + f.name, f.e);
-                  TDynamic;
-                }
-                else ft.t;
-                {t: typeExprWith(f.e, ft), opt: false, name: f.name}
+                error("Extra field " + f.name, f.e);
+                TDynamic;
               }
-            ]);
+              else ft.t;
+              {
+                t: typeExprWith(f.e, ft),
+                opt: false,
+                name: f.name
+              }
+            }]);
           default:
-            return TAnon([for (f in fl) {t: typeExpr(f.e, Value), opt: false, name: f.name}]);
+            return TAnon([for (f in fl) {
+              t: typeExpr(f.e, Value),
+              opt: false,
+              name: f.name
+            }]);
         }
       case EBreak, EContinue:
         return TVoid;
@@ -1288,8 +1371,12 @@ class Checker
         var at = typeExpr(a, Value);
         switch (follow(at))
         {
-          case TInst({name: "Array"}, [et]): return et;
-          default: error(typeStr(at) + " is not an Array", a);
+          case TInst({
+            name: "Array"
+          }, [et]):
+            return et;
+          default:
+            error(typeStr(at) + " is not an Array", a);
         }
       case EThrow(e):
         typeExpr(e, Value);
@@ -1345,11 +1432,13 @@ class Checker
           }
           this.locals.set(a.name, a.t);
         }
-        if (withArgs != null && targs.length < withArgs.length) error("Missing "
-          + (withArgs.length - targs.length)
-          + " arguments ("
-          + [for (i in targs.length...withArgs.length) typeStr(withArgs[i].t)].join(",") + ")",
-          expr);
+        if (
+          withArgs != null
+          && targs.length < withArgs.length
+        ) error(
+          "Missing " + (withArgs.length - targs.length) + " arguments (" +[for (i in targs.length...withArgs.length) typeStr(withArgs[i].t)].join(",") + ")",
+          expr
+          );
         typeExpr(body, NoValue);
         if (!hasReturn && !tryUnify(tret, TVoid)) error("Missing return " + typeStr(tret), expr);
         allowDefine = oldGDef;
@@ -1383,7 +1472,8 @@ class Checker
         this.locals = locals;
         return TVoid;
       case EForGen(it, e):
-        Tools.getKeyIterator(it, function(vk, vv, it) {
+        Tools.getKeyIterator(it, function(vk, vv, it)
+        {
           if (vk == null)
           {
             error("Invalid for expression", it);
@@ -1419,8 +1509,10 @@ class Checker
             }
             var vt = switch (edef(e1))
             {
-              case EField(o, f): typeField(o, f, e1, true);
-              default: typeExpr(e1, Value);
+              case EField(o, f):
+                typeField(o, f, e1, true);
+              default:
+                typeExpr(e1, Value);
             }
             typeExprWith(e2, vt);
             return vt;
@@ -1475,7 +1567,9 @@ class Checker
             if (!tryUnify(t1, t2)) unify(t2, t1, e2);
             switch (follow(t1))
             {
-              case TInt, TFloat, TBool, TInst({name: "String"}, _):
+              case TInt, TFloat, TBool, TInst({
+                name: "String"
+              }, _):
               default:
                 error("Cannot compare " + typeStr(t1), expr);
             }
@@ -1538,7 +1632,9 @@ class Checker
   {
     switch (follow(itt))
     {
-      case TInst({name: "Array"}, [t]):
+      case TInst({
+        name: "Array"
+      }, [t]):
         return t;
       default:
     }
@@ -1569,8 +1665,13 @@ class Checker
   {
     switch (follow(itt))
     {
-      case TInst({name: "Array"}, [t]):
-        return {key: TInt, value: t};
+      case TInst({
+        name: "Array"
+      }, [t]):
+        return {
+          key: TInt,
+          value: t
+        };
       default:
     }
     var ft = getField(itt, "keyValueIterator", it);
@@ -1593,8 +1694,21 @@ class Checker
     var key = makeMono();
     var value = makeMono();
     var iter = makeIterator(TAnon([
-      {name: "key", t: key, opt: false}, {name: "value", t: value, opt: false}]));
+      {
+        name: "key",
+        t: key,
+        opt: false
+      },
+      {
+        name: "value",
+        t: value,
+        opt: false
+      }
+    ]));
     unify(ft != null ? ft : itt, iter, it);
-    return {key: key, value: value};
+    return {
+      key: key,
+      value: value
+    };
   }
 }

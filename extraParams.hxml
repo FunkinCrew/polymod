@@ -1,3 +1,3 @@
---macro polymod.hscript._internal.PolymodFinalMacro.locateAllFinals()
---macro addGlobalMetadata('', '@:build(polymod.hscript._internal.PolymodBaseClassMacro.buildBaseClass())')
---macro addMetadata('@:build(polymod.hscript._internal.PolymodBaseClassMacro.buildReflect())', 'Reflect')
+--macro polymod.hscript._internal.macro.PolymodFinalMacro.locateAllFinals()
+--macro addGlobalMetadata('', '@:build(polymod.hscript._internal.macro.PolymodBaseClassMacro.buildBaseClass())')
+--macro addMetadata('@:build(polymod.hscript._internal.macro.PolymodBaseClassMacro.buildReflect())', 'Reflect')

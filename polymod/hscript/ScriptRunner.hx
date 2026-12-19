@@ -1,9 +1,9 @@
 package polymod.hscript;
 
 import polymod.Polymod;
-import polymod.hscript._internal.Expr;
-import polymod.hscript._internal.Interp;
-import polymod.hscript._internal.Parser;
+import polymod.hscript._internal.types.Expr;
+import polymod.hscript._internal.backend.Interp;
+import polymod.hscript._internal.backend.Parser;
 import polymod.util.Util;
 
 class ScriptRunner
@@ -90,7 +90,7 @@ class Script
 
   public static function buildParser():Parser
   {
-    return new polymod.hscript._internal.Parser();
+    return new polymod.hscript._internal.backend.Parser();
   }
 
   public static function buildInterp():Interp

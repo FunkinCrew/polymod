@@ -6,10 +6,11 @@ import polymod.Polymod;
 import polymod.format.BaseParseFormat;
 import polymod.format.ParseRules;
 import polymod.fs.PolymodFileSystem.IFileSystem;
-import polymod.hscript._internal.Expr;
-import polymod.hscript._internal.Interp;
-import polymod.hscript._internal.PolymodScriptClass;
-import polymod.hscript._internal.PolymodStaticClassReference;
+import polymod.hscript._internal.types.Expr;
+import polymod.hscript._internal.backend.Interp;
+import polymod.hscript._internal.types.PolymodScriptClass;
+import polymod.hscript._internal.types.reference.PolymodStaticClassReference;
+import polymod.hscript._internal.types.reference.PolymodStaticClassReference;
 #if unifill
 import unifill.Unifill;
 #end
@@ -43,7 +44,11 @@ class Util
     return uIndexOf(id, PolymodConfig.mergeFolder) == 0 || uIndexOf(id, PolymodConfig.appendFolder) == 0;
   }
 
-  public static function mergeAndAppendText(baseText:String, id:String, modIds:Array<String>, getModText:String->String->String, fileSystem:IFileSystem,
+  public static function mergeAndAppendText(baseText:String,
+    id:String,
+    modIds:Array<String>,
+    getModText:String->String->String,
+    fileSystem:IFileSystem,
     parseRules:ParseRules = null):String
   {
     var text = baseText;
@@ -94,7 +99,11 @@ class Util
    * @param	mergeRules	formatting rules to help with merging
    * @return
    */
-  public static function mergeText(baseText:String, id:String, modId:String = '', getModText:String->String->String, parseRules:ParseRules = null):String
+  public static function mergeText(baseText:String,
+    id:String,
+    modId:String = '',
+    getModText:String->String->String,
+    parseRules:ParseRules = null):String
   {
     var extension = uExtension(id, true);
     id = stripPrefix(id);
@@ -114,7 +123,11 @@ class Util
     return baseText;
   }
 
-  public static function appendText(baseText:String, id:String, modId:String, getModText:String->String->String, parseRules:ParseRules = null):String
+  public static function appendText(baseText:String,
+    id:String,
+    modId:String,
+    getModText:String->String->String,
+    parseRules:ParseRules = null):String
   {
     var extension = uExtension(id, true);
     id = stripPrefix(id);
@@ -232,7 +245,10 @@ class Util
     return txt;
   }
 
-  public static function stripXML(txt:String, stripHeader:Bool = true, stripFooter:Bool = true, headers:Array<String> = null,
+  public static function stripXML(txt:String,
+    stripHeader:Bool = true,
+    stripFooter:Bool = true,
+    headers:Array<String> = null,
     footers:Array<String> = null):String
   {
     txt = stripComments(txt);
@@ -321,7 +337,13 @@ class Util
   {
     #if (sys || nodefs || html5)
     id = stripPrefix(id);
-    var thePath = uCombine([theDir, sl(), special, sl(), id]);
+    var thePath = uCombine([
+      theDir,
+      sl(),
+      special,
+      sl(),
+      id
+    ]);
     return thePath;
     #else
     return '';
@@ -421,7 +443,8 @@ class Util
   {
     var tree:Map<String, Dynamic> = new Map<String, Dynamic>();
 
-    for (entry in zipEntries) {
+    for (entry in zipEntries)
+    {
       var path = entry.fileName;
 
       if (path == "" || path.endsWith("/")) continue;
@@ -429,8 +452,10 @@ class Util
       if (parts.length == 0) continue;
 
       var current = tree;
-      for (dirName in parts) {
-        if (!current.exists(dirName)) {
+      for (dirName in parts)
+      {
+        if (!current.exists(dirName))
+        {
           current.set(dirName, new Map<String, Dynamic>());
         }
 
@@ -740,7 +765,8 @@ class Util
     return indexOfInsens(arr, x) != -1;
   }
 
-  public static function fetchCallStack(exception:Bool = true):String {
+  public static function fetchCallStack(exception:Bool = true):String
+  {
     var errorMessage:String = "";
     var callStack:Array<haxe.CallStack.StackItem> = haxe.CallStack.exceptionStack(true);
 

@@ -1,6 +1,9 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.types.reference;
 
-import polymod.hscript._internal.Expr;
+import polymod.hscript._internal.backend.Interp;
+import polymod.hscript._internal.macro.PolymodScriptClassMacro;
+import polymod.hscript._internal.types.PolymodScriptClass;
+import polymod.hscript._internal.types.Expr;
 
 using Lambda;
 
@@ -46,8 +49,7 @@ class PolymodStaticInterfaceReference
     var list:Array<String> = [];
     for (i in getFields().keys())
     {
-      if (i == id)
-        continue;
+      if (i == id) continue;
 
       list.push(i);
     }
@@ -127,7 +129,8 @@ class PolymodStaticInterfaceReference
    * @param satisfied The list of interfaces that this class has already satisifed. Only really used to prevent redundant checks for interfaces we don't need to.
    * @return A list of errors needed to be resolved.
    */
-  public function trySatisfy(cls:ClassDecl, ?satisfied:Array<PolymodStaticInterfaceReference>):Array<String>
+  public function trySatisfy(cls:ClassDecl,
+    ?satisfied:Array<PolymodStaticInterfaceReference>):Array<String>
   {
     satisfied ??= [];
 
@@ -135,7 +138,10 @@ class PolymodStaticInterfaceReference
     for (interfaceId => interfaceFields in getFields())
     {
       // If this is an interface that the scripted class already satisfied, continue to the next one, no need to check again.
-      if (satisfied.length > 0 && satisfied.findIndex((inter:PolymodStaticInterfaceReference) -> return [inter.id].concat(inter.superInterfaces).contains(interfaceId)) != -1)
+      if (
+        satisfied.length > 0
+        && satisfied.findIndex((inter:PolymodStaticInterfaceReference) -> return [inter.id].concat(inter.superInterfaces).contains(interfaceId)) != -1
+      )
       {
         continue;
       }
@@ -151,19 +157,15 @@ class PolymodStaticInterfaceReference
             switch (accessVal)
             {
               case APrivate:
-                if (!foundField.access.contains(APrivate))
-                  errorList.push('Field "${foundField.name}" should be private as requested by "$interfaceId"');
+                if (!foundField.access.contains(APrivate)) errorList.push('Field "${foundField.name}" should be private as requested by "$interfaceId"');
 
               case APublic:
-                if (!foundField.access.contains(APublic))
-                  errorList.push('Field "${foundField.name}" should be public as requested by "$interfaceId"');
+                if (!foundField.access.contains(APublic)) errorList.push('Field "${foundField.name}" should be public as requested by "$interfaceId"');
 
               case ADynamic:
-                if (!foundField.access.contains(ADynamic))
-                  errorList.push('Field "${foundField.name}" should be dynamic as requested by "$interfaceId"');
+                if (!foundField.access.contains(ADynamic)) errorList.push('Field "${foundField.name}" should be dynamic as requested by "$interfaceId"');
               case AFinal:
-                if (!foundField.access.contains(AFinal))
-                  errorList.push('Field "${foundField.name}" should be final as requested by "$interfaceId"');
+                if (!foundField.access.contains(AFinal)) errorList.push('Field "${foundField.name}" should be final as requested by "$interfaceId"');
               default:
             }
           }
@@ -182,7 +184,9 @@ class PolymodStaticInterfaceReference
                     var clsFieldVarAccess:String = (v2.get == null && v2.set == null) ? 'var' : '(${v2.get}, ${v2.set})';
                     var interfaceFieldVarAccess:String = (v.get == null && v.set == null) ? 'var' : '(${v.get}, ${v.set})';
 
-                    errorList.push('Field "${foundField.name}" has different property access than in "$interfaceId": $clsFieldVarAccess should be "$interfaceFieldVarAccess"');
+                    errorList.push(
+                      'Field "${foundField.name}" has different property access than in "$interfaceId": $clsFieldVarAccess should be "$interfaceFieldVarAccess"'
+                    );
                   }
                   if (v.isfinal != v2.isfinal)
                   {
@@ -233,7 +237,8 @@ class PolymodStaticInterfaceReference
    * @param list The list to append the fields to.
    * @param toAdd The interface fields to append.
    */
-  public function appendInterfaceToList(currentFieldList:InterfaceFields, toAdd:InterfaceFields):Void
+  public function appendInterfaceToList(currentFieldList:InterfaceFields,
+    toAdd:InterfaceFields):Void
   {
     var errorFields:Array<String> = [];
 

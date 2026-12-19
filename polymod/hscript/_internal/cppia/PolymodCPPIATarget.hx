@@ -1,4 +1,4 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.cppia;
 
 /**
  * Picks which compiled scripts belong to the platform the game is running on.
@@ -13,7 +13,15 @@ class PolymodCPPIATarget
    * Every tag that names a platform rather than being part of a file name.
    */
   public static final KNOWN_TAGS:Array<String> = [
-    'windows', 'macos', 'mac', 'linux', 'android', 'ios', 'switch', 'desktop', 'mobile'
+    'windows',
+    'macos',
+    'mac',
+    'linux',
+    'android',
+    'ios',
+    'switch',
+    'desktop',
+    'mobile'
   ];
 
   /**
@@ -72,7 +80,7 @@ class PolymodCPPIATarget
       scores.set(parts.base, score);
     }
 
-    return [for (base in order) best.get(base)];
+    return[for (base in order) best.get(base)];
   }
 
   /**
@@ -87,7 +95,8 @@ class PolymodCPPIATarget
   /**
    * Splits a path into the name it shares with its other platforms, and the tag it carried.
    */
-  public static function split(path:String):{base:String, tag:Null<String>}
+  public static function split(path:String):
+    {base:String, tag:Null<String>}
   {
     var ext:String = '';
     for (candidate in PolymodConfig.cppiaClassExt)
@@ -97,11 +106,20 @@ class PolymodCPPIATarget
 
     var stem:String = path.substr(0, path.length - ext.length);
     var dot:Int = stem.lastIndexOf('.');
-    if (dot <= 0 || dot < stem.lastIndexOf('/') || dot < stem.lastIndexOf('\\')) return {base: path, tag: null};
+    if (dot <= 0 || dot < stem.lastIndexOf('/') || dot < stem.lastIndexOf('\\')) return {
+      base: path,
+      tag: null
+    };
 
     var tag:String = stem.substr(dot + 1).toLowerCase();
-    if (KNOWN_TAGS.indexOf(tag) == -1) return {base: path, tag: null};
+    if (KNOWN_TAGS.indexOf(tag) == -1) return {
+      base: path,
+      tag: null
+    };
 
-    return {base: stem.substr(0, dot) + ext, tag: tag};
+    return {
+      base: stem.substr(0, dot) + ext,
+      tag: tag
+    };
   }
 }
