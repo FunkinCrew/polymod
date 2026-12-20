@@ -123,7 +123,14 @@ class Patches
         switch (m.name)
         {
           case 'patch' | ':patch':
-            targets.push(values);
+            if (values.length > 0 && Std.isOfType(values[0], Array))
+            {
+              for (t in values) targets.push(t);
+            }
+            else
+            {
+              targets.push(values);
+            }
           case 'patchPriority' | ':patchPriority':
             options.priority = Std.int(values[0] ?? 0);
           case 'patchBefore' | ':patchBefore':
@@ -240,6 +247,7 @@ class Patches
       case EConst(CInt(v)): v;
       case EConst(CFloat(f)): f;
       case EUnop('-', true, inner): -constOf(inner);
+      case EArrayDecl(items): [for (item in items) constOf(item)];
       default: null;
     }
   }
