@@ -1313,6 +1313,8 @@ class LimeCoreLibrary extends LimeAssetLibrary
    */
   var redirectFiles:Array<String> = [];
 
+  var redirectFilePaths:Set<String> = Set.createString();
+
   var backend:LimeBackend;
   var polymodLibrary(get, null):PolymodAssetLibrary;
 
@@ -1344,6 +1346,11 @@ class LimeCoreLibrary extends LimeAssetLibrary
     this.libraryId = libraryId;
 
     this.redirectFiles = polymodLibrary.initRedirectPath(libraryId, redirectPath, pathPrefix);
+    var redirectRoot:String = Util.pathJoin(redirectPath, pathPrefix);
+    for (file in redirectFiles)
+    {
+      redirectFilePaths.add(Util.pathJoin(redirectRoot, file));
+    }
   }
 
   function fallbackExists(id:String, ?type:String) {
@@ -1380,10 +1387,8 @@ class LimeCoreLibrary extends LimeAssetLibrary
 
     // TODO: No `type` check here?
     var redirectId:String = buildRedirectId(id);
-    if (polymodLibrary.fileSystem.exists(redirectId))
-    {
-      return true;
-    }
+    if (redirectFilePaths.exists(redirectId)) return true;
+    if (polymodLibrary.fileSystem.exists(redirectId)) return true;
 
     return fallbackExists(id, type);
   }
