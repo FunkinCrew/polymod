@@ -1307,6 +1307,12 @@ class LimeCoreLibrary extends LimeAssetLibrary
    */
   public final redirectPath:String;
 
+  /**
+   * Cache the list of files in the core asset redirect.
+   * Updated when `Polymod.init()` destroys and recreates the LimeCoreLibrary.
+   */
+  var redirectFiles:Array<String> = [];
+
   var backend:LimeBackend;
   var polymodLibrary(get, null):PolymodAssetLibrary;
 
@@ -1337,7 +1343,7 @@ class LimeCoreLibrary extends LimeAssetLibrary
     this.pathPrefix = pathPrefix;
     this.libraryId = libraryId;
 
-    polymodLibrary.initRedirectPath(libraryId, redirectPath, pathPrefix);
+    this.redirectFiles = polymodLibrary.initRedirectPath(libraryId, redirectPath, pathPrefix);
   }
 
   function fallbackExists(id:String, ?type:String) {
@@ -1572,10 +1578,8 @@ class LimeCoreLibrary extends LimeAssetLibrary
       addItem(id);
     }
 
-    // If using a redirect path, this ends up including files that exist in the redirect path
-    // that are excluded in the fallback library.
-    var fileList:Array<String> = polymodLibrary.fileSystem.readDirectoryRecursive(Util.pathJoin(redirectPath, pathPrefix));
-    for (id in fileList)
+    // Track newly added files that exist in the redirect path that aren't in the manifest.
+    for (id in this.redirectFiles)
     {
       var basePath = polymodLibrary.stripAssetsPrefix(id);
       var prefixedId:String = polymodLibrary.prependAssetsPrefix(basePath);
