@@ -156,7 +156,9 @@ class SysFileSystem extends BaseFileSystem
    */
   public function readDirectoryRecursive(path:String):Array<String>
   {
-    var all = _readDirectoryRecursive(path);
+    var all:Array<String> = [];
+    if (exists(path) && isDirectory(path)) _readDirectoryRecursive(path, all);
+
     for (i in 0...all.length)
     {
       var f = all[i];
@@ -241,33 +243,28 @@ class SysFileSystem extends BaseFileSystem
   }
   #end
 
-  private function _readDirectoryRecursive(str:String):Array<String>
+  /**
+   * @param dirPath A directory path to recurse.
+   * @param results An array to edit in place and append results to.
+   */
+  function _readDirectoryRecursive(dirPath:String, results:Array<String>):Void
   {
-    if (exists(str) && isDirectory(str))
+    var all = readDirectory(dirPath);
+    if (all == null) return;
+
+    for (thing in all)
     {
-      var all = readDirectory(str);
-      if (all == null) return [];
-      var results = [];
-      for (thing in all)
+      if (thing == null) continue;
+      var pathToThing = Util.pathJoin(dirPath, thing);
+      if (isDirectory(pathToThing))
       {
-        if (thing == null) continue;
-        var pathToThing = Util.pathJoin(str, thing);
-        if (isDirectory(pathToThing))
-        {
-          var subs = _readDirectoryRecursive(pathToThing);
-          if (subs != null)
-          {
-            results = results.concat(subs);
-          }
-        }
-        else
-        {
-          results.push(pathToThing);
-        }
+        _readDirectoryRecursive(pathToThing, results);
       }
-      return results;
+      else
+      {
+        results.push(pathToThing);
+      }
     }
-    return [];
   }
 }
 #end
