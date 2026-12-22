@@ -203,16 +203,26 @@ class Patches
 
     for (target in targets)
     {
-      if (target.length < 2 || target[0] == null || target[1] == null)
+      if (target.length < 2 || target[0] == null || target[1] == null || (target[1] is Array && target[1].length < 1))
       {
         Polymod.error(SCRIPT_PATCH, 'Class $clsName has a @patch without a class name and function name.', SCRIPT_RUNTIME);
         continue;
       }
 
       var targetClass:String = Std.string(target[0]);
-      var targetField:String = Std.string(target[1]);
-      if (prefixFn != null) prefix(targetClass, targetField, prefixFn, owner, options);
-      if (postfixFn != null) postfix(targetClass, targetField, postfixFn, owner, options);
+      var fields:Array<Dynamic> = target[1] is Array ? target[1] : [target[1]];
+
+      for (field in fields)
+      {
+        if (field == null)
+        {
+          Polymod.error(SCRIPT_PATCH, 'Class $clsName has a @patch with a null function name.', SCRIPT_RUNTIME);
+          continue;
+        }
+        var targetField:String = Std.string(field);
+        if (prefixFn != null) prefix(targetClass, targetField, prefixFn, owner, options);
+        if (postfixFn != null) postfix(targetClass, targetField, postfixFn, owner, options);
+      }
     }
   }
 
