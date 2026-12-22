@@ -1,19 +1,23 @@
 package polymod.backends;
 
-#if lime
-import lime.system.ThreadPool;
-#end
-import polymod.backends.PolymodAssetLibrary;
-import polymod.PolymodAssets.PolymodAssetType;
-import polymod.fs.PolymodFileSystem;
-import polymod.fs.PolymodFileSystem.IFileSystem;
-import polymod.Polymod;
 import polymod.Polymod.FrameworkParams;
-import polymod.util.Util;
+import polymod.Polymod;
+import polymod.PolymodAssets.PolymodAssetType;
+import polymod.backends.PolymodAssetLibrary;
+import polymod.fs.PolymodFileSystem.IFileSystem;
+import polymod.fs.PolymodFileSystem;
 import polymod.util.ThreadSafety.SafeMap;
+import polymod.util.Util;
+import thx.Set;
 
 using StringTools;
 
+#if lime
+import lime.system.ThreadPool;
+#end
+#if openfl
+import openfl.text.Font as OpenFLFont;
+#end
 #if unifill
 import unifill.Unifill;
 #end
@@ -24,9 +28,6 @@ import lime.net.HTTPRequest;
 import lime.text.Font;
 import lime.utils.Assets;
 import lime.utils.Bytes;
-#if openfl
-import openfl.text.Font as OpenFLFont;
-#end
 #if (lime >= '4.0.0')
 import lime.media.AudioBuffer;
 import lime.utils.AssetLibrary as LimeAssetLibrary;
@@ -44,17 +45,17 @@ class LimeBackend extends StubBackend
   public function new()
   {
     super();
-    Polymod.error(BACKEND_INIT_FAILED, "LimeBackend requires the lime library, did you forget to install it?", INIT);
+    Polymod.error(BACKEND_INIT_FAILED, 'LimeBackend requires the lime library, did you forget to install it?', INIT);
   }
 
   public function preloadImagesToCache():Void
   {
-    Polymod.error(BACKEND_INIT_FAILED, "LimeBackend requires the lime library, did you forget to install it?", INIT);
+    Polymod.error(BACKEND_INIT_FAILED, 'LimeBackend requires the lime library, did you forget to install it?', INIT);
   }
 
   public function preloadSoundsToCache():Void
   {
-    Polymod.error(BACKEND_INIT_FAILED, "LimeBackend requires the lime library, did you forget to install it?", INIT);
+    Polymod.error(BACKEND_INIT_FAILED, 'LimeBackend requires the lime library, did you forget to install it?', INIT);
   }
 }
 #else
@@ -1093,13 +1094,13 @@ class LimeModLibrary extends LimeAssetLibrary
     var fallbackList:Array<String> = (fallback != null) ? fallback.list(requestedType) : [];
     var limeType:Null<AssetType> = requestedType != null ? cast(requestedType, AssetType) : null;
 
-    var items:Array<String> = [];
+    // orderedItems keeps the order, but lookups are VERY slow.
+    var orderedItems:Array<String> = [];
+    // uniqueItems keeps lookups fast, but doesn't keep assets sorted by mod load order.
+    var uniqueItems:Set<String> = Set.createString();
 
     var addItem = (path:String) -> {
-      if (items.indexOf(path) == -1)
-      {
-        items.push(path);
-      }
+      if (uniqueItems.add(path)) orderedItems.push(path);
     };
 
     var libraryItems = p.typeLibraries.get(libraryId) ?? [];
@@ -1189,7 +1190,7 @@ class LimeModLibrary extends LimeAssetLibrary
       #end
     }
 
-    return items;
+    return orderedItems;
   }
 
   public override function load():Future<LimeAssetLibrary>
@@ -1556,11 +1557,14 @@ class LimeCoreLibrary extends LimeAssetLibrary
     var fallbackList = (fallback != null) ? fallback.list(type) : [];
 
     var requestedType:Null<AssetType> = type != null ? cast(type, AssetType) : null;
-    var items = [];
+
+    // orderedItems keeps the order, but lookups are VERY slow.
+    var orderedItems:Array<String> = [];
+    // uniqueItems keeps lookups fast, but doesn't keep assets sorted by mod load order.
+    var uniqueItems:Set<String> = Set.createString();
 
     var addItem = (path:String) -> {
-      // Only add unique items.
-      if (items.indexOf(path) == -1) items.push(path);
+      if (uniqueItems.add(path)) orderedItems.push(path);
     };
 
     for (id in fallbackList)
@@ -1574,11 +1578,6 @@ class LimeCoreLibrary extends LimeAssetLibrary
     for (id in fileList)
     {
       var basePath = polymodLibrary.stripAssetsPrefix(id);
-      // if (libraryId != 'default') {
-      // 	Util.pathJoin(libraryId, polymodLibrary.stripAssetsPrefix(id));
-      // } else {
-      // }
-
       var prefixedId:String = polymodLibrary.prependAssetsPrefix(basePath);
 
       // Exclude files in the `ignoredFiles` list.
@@ -1587,7 +1586,7 @@ class LimeCoreLibrary extends LimeAssetLibrary
       addItem(prefixedId);
     }
 
-    return Util.filterUnique(items);
+    return orderedItems;
   }
 
   public override function load():Future<LimeAssetLibrary>
