@@ -7,9 +7,9 @@ import haxe.io.Bytes;
 import haxe.io.Path;
 import polymod.Polymod;
 import polymod.fs.ZipFileSystem.ZipFileSystemParams;
-import polymod.util.Util;
 import polymod.util.InsensitiveMap;
 import polymod.util.zip.ZipParser;
+import thx.Set;
 import thx.semver.VersionRule;
 
 using StringTools;
@@ -25,14 +25,29 @@ using polymod.util.Util;
 class SysZipFileSystem extends SysFileSystem
 {
   /**
-   * Specifies the name of the ZIP that contains each file.
+   * Specifies the names of available directories within the ZIP files.
+   *
+   * If caseInsensitiveZipLoading is enabled, maps each case-insensitive directory name
+   * to its case-sensitive directory name.
    */
-  var filesLocations:IMap<String, String>;
+  var fileDirectories:IMap<String, String>;
 
   /**
-   * Specifies the names of available directories within the ZIP files.
+   * The (case-sensitive) names of each directory in each ZIP file.
+   * Ordered by when their ZIPs were added.
    */
-  var fileDirectories:Array<String>;
+  var orderedFileDirectories:Array<String>;
+
+  /**
+   * The (case-sensitive) names of each directory in each ZIP file.
+   * Unordered but each entry is unique and has quick lookups.
+   */
+  var uniqueFileDirectories:Set<String>;
+
+  /**
+   * Specifies the name of the ZIP that contains each file.
+   */
+  var fileLocations:IMap<String, String>;
 
   /**
    * The wrappers for each ZIP file that is loaded.
@@ -42,9 +57,11 @@ class SysZipFileSystem extends SysFileSystem
   public function new(params:ZipFileSystemParams)
   {
     super(params);
-    filesLocations = PolymodConfig.caseInsensitiveZipLoading ? new InsensitiveMap() : new StringMap();
+    fileDirectories = PolymodConfig.caseInsensitiveZipLoading ? new InsensitiveMap() : new StringMap();
+    orderedFileDirectories = [];
+    uniqueFileDirectories = Set.createString();
+    fileLocations = PolymodConfig.caseInsensitiveZipLoading ? new InsensitiveMap() : new StringMap();
     zipParsers = [];
-    fileDirectories = [];
 
     if (params.autoScan ?? true) addAllZips();
   }
@@ -52,11 +69,10 @@ class SysZipFileSystem extends SysFileSystem
   #if (!windows)
   public override function getPathLike(path:String):Null<String>
   {
-    var filePath = filesLocations.get(path);
+    var filePath = fileLocations.get(path);
     if (filePath != null) return path;
 
-    var dirIdx = fileDirectories.indexOfInsens(path);
-    if (dirIdx != -1) return fileDirectories[dirIdx];
+    if (fileDirectories.exists(path)) return fileDirectories.get(path);
 
     return super.getPathLike(path);
   }
@@ -73,7 +89,7 @@ class SysZipFileSystem extends SysFileSystem
       return;
     }
 
-    var zipPath:Null<String> = filesLocations.get(Util.pathJoin(modRoot, modDir));
+    var zipPath:Null<String> = fileLocations.get(Util.pathJoin(modRoot, modDir));
     if (zipPath == null)
     {
       // The mod is a folder mod. Establish a file lock on the metadata file.
@@ -106,7 +122,7 @@ class SysZipFileSystem extends SysFileSystem
       return;
     }
 
-    var zipPath:Null<String> = filesLocations.get(modDir);
+    var zipPath:Null<String> = fileLocations.get(modDir);
     var zipParser:Null<ZipParser> = (zipPath != null) ? zipParsers.get(zipPath) : null;
 
     if (zipParser != null)
@@ -126,7 +142,7 @@ class SysZipFileSystem extends SysFileSystem
     var modPath = Util.pathJoin(modRoot, dirName);
     if (!exists(modPath)) return false;
 
-    return fileDirectories.contains(modPath);
+    return fileDirectories.exists(modPath);
   }
 
   /**
@@ -135,7 +151,7 @@ class SysZipFileSystem extends SysFileSystem
   public override function getFileBytes(path:String):Null<Bytes>
   {
     path = Util.filterASCII(path);
-    if (!filesLocations.exists(path))
+    if (!fileLocations.exists(path))
     {
       // Fallback to the inner SysFileSystem.
       return super.getFileBytes(path);
@@ -146,7 +162,7 @@ class SysZipFileSystem extends SysFileSystem
       // we go directly to the zip file and extract the individual file.
 
       // Determine which zip the target file is in.
-      var zipPath:Null<String> = filesLocations.get(path);
+      var zipPath:Null<String> = fileLocations.get(path);
       var zipParser:Null<ZipParser> = zipPath != null ? zipParsers.get(zipPath) : null;
 
       // Check that the ZIP is valid.
@@ -196,8 +212,8 @@ class SysZipFileSystem extends SysFileSystem
   public override function exists(path:String)
   {
     // Check ZIP files first.
-    if (fileDirectories.containsInsens(path)) return true;
-    if (filesLocations.exists(path)) return true;
+    if (fileDirectories.exists(path)) return true;
+    if (fileLocations.exists(path)) return true;
 
     return super.exists(path);
   }
@@ -205,8 +221,8 @@ class SysZipFileSystem extends SysFileSystem
   public override function isDirectory(path:String)
   {
     // Check ZIP files first.
-    if (fileDirectories.containsInsens(path)) return true;
-    if (filesLocations.exists(path)) return false;
+    if (fileDirectories.exists(path)) return true;
+    if (fileLocations.exists(path)) return false;
 
     return super.isDirectory(path);
   }
@@ -221,7 +237,7 @@ class SysZipFileSystem extends SysFileSystem
 
     // Also add all mods in subdirectories in ZIP files.
     // This is needed because `SysFileSystem.scanMods` only finds metadata files at the root of the ZIP.
-    for (modDir in fileDirectories)
+    for (modDir in orderedFileDirectories)
     {
       // Get the directory relative to the mod root, rather than relative to the working dir.
       var baseDir:String = modDir.replace('$modRoot/', '');
@@ -278,8 +294,8 @@ class SysZipFileSystem extends SysFileSystem
     // Rescan any archives that got added since the file system was first built.
     addAllZips();
 
-    // Scan ALL ZIP directories for mod metadata with the matching location. Includes subdirectories.
-    for (modPath in fileDirectories)
+    // Scan ALL ZIP directories for mod metadata with the matching location. Subdirectories are included.
+    for (modPath in orderedFileDirectories)
     {
       // Check for a metadata file within the zipped directory.
       var modMetadataPath:String = Util.pathJoin(modPath, PolymodConfig.modMetadataFile);
@@ -307,21 +323,21 @@ class SysZipFileSystem extends SysFileSystem
     var result = super.readDirectory(path);
     result = (result == null) ? [] : result;
 
-    if (fileDirectories.containsInsens(path))
+    if (fileDirectories.exists(path))
     {
       final insensitive:Bool = PolymodConfig.caseInsensitiveZipLoading;
       if (insensitive) path = path.toLowerCase();
 
       // We check if directory ==, because
       // we don't want to read the directory recursively.
-      for (file in filesLocations.keys())
+      for (file in fileLocations.keys())
       {
         if (Path.directory(insensitive ? file.toLowerCase() : file) == path)
         {
           if (!result.contains(Path.withoutDirectory(file))) result.push(Path.withoutDirectory(file));
         }
       }
-      for (dir in fileDirectories)
+      for (dir in orderedFileDirectories)
       {
         if (Path.directory(insensitive ? dir.toLowerCase() : dir) == path)
         {
@@ -372,7 +388,8 @@ class SysZipFileSystem extends SysFileSystem
     }
 
     var zipCount = [for (x in zipParsers.keys()) x].length;
-    Polymod.debug('Loaded ${zipCount} archives files containing ${fileDirectories.length} directories.');
+    var dirCount = orderedFileDirectories.length;
+    Polymod.debug('Loaded ${zipCount} archives files containing ${dirCount} directories.');
   }
 
   /**
@@ -403,16 +420,21 @@ class SysZipFileSystem extends SysFileSystem
       // Add to the list of files.
       // The file should appear in the mod list as though it was in a directory rather than a ZIP.
       var fullFilePath = Path.join([modRoot, modId, fileHeader.fileName]);
-      filesLocations.set(fullFilePath, zipPath);
+      fileLocations.set(fullFilePath, zipPath);
 
       // Generate the list of directories.
       var fileDirectory = Path.directory(fullFilePath);
       // Resolving recursively ensures parent directories are registered.
       // If the directory is already registered, its parents are already registered as well.
-      while (fileDirectory != '' && !fileDirectories.contains(fileDirectory))
+      while (fileDirectory != '' && !uniqueFileDirectories.exists(fileDirectory))
       {
-        fileDirectories.push(fileDirectory);
-        filesLocations.set(fileDirectory, zipPath);
+        // If caseInsensitiveZipLoading, the key is case-insensitive but the value is case-sensitive.
+        fileDirectories.set(fileDirectory, fileDirectory);
+        fileLocations.set(fileDirectory, zipPath);
+
+        orderedFileDirectories.push(fileDirectory);
+        uniqueFileDirectories.add(fileDirectory);
+
         fileDirectory = Path.directory(fileDirectory);
       }
     }
@@ -435,7 +457,7 @@ class SysZipFileSystem extends SysFileSystem
 
   /**
    * The provided ZIP path has been determined to be invalid.
-   * Any files or directories u
+   * Any files or directories under it will be excluded.
    *
    * @param zipPath
    */
@@ -445,14 +467,36 @@ class SysZipFileSystem extends SysFileSystem
 
     zipParsers.remove(zipPath);
 
-    for (filePath => fileZipPath in filesLocations)
+    // remove all the zip's file locations
+    for (filePath => fileZipPath in fileLocations)
     {
       if (fileZipPath == zipPath)
       {
         Polymod.debug('  - ${filePath}');
-        filesLocations.remove(filePath);
-        if (fileDirectories.contains(filePath)) fileDirectories.remove(filePath);
+        fileLocations.remove(filePath);
       }
+    }
+
+    // remember directories if they still exist in another zip
+    var directoriesToKeep:Map<String, String> = [];
+    for (filePath => fileZipPath in fileLocations)
+    {
+      var fileDirectory = Path.directory(filePath);
+      while (fileDirectory != '' && !directoriesToKeep.exists(fileDirectory))
+      {
+        directoriesToKeep.set(fileDirectory, fileZipPath);
+        fileDirectory = Path.directory(fileDirectory);
+      }
+    }
+
+    // then rebuild the fileDirectories
+    orderedFileDirectories = orderedFileDirectories.filter(dir -> directoriesToKeep.exists(dir));
+    uniqueFileDirectories = Set.createString(orderedFileDirectories);
+    fileDirectories.clear();
+    for (fileDirectory in orderedFileDirectories)
+    {
+      fileDirectories.set(fileDirectory, fileDirectory);
+      if (!fileLocations.exists(fileDirectory)) fileLocations.set(fileDirectory, directoriesToKeep.get(fileDirectory));
     }
   }
 }
