@@ -6016,22 +6016,19 @@ class Interp
         old: locals.get(n)
       });
 
+      var caught:Dynamic = err;
       if (error is Expr.Error)
       {
-        locals.set(n, {
-          r: switch (cast (err : EnumValue))
-          {
-            case EScriptThrow(errValue): errValue;
-            default: error;
-          }
-        });
+        caught = switch (cast (err : EnumValue))
+        {
+          case EScriptThrow(errValue): errValue;
+          default: error;
+        }
       }
-      else
-      {
-        locals.set(n, {
-          r: err
-        });
-      }
+
+      locals.set(n, {
+        r: catchExpr.t == null ? @:privateAccess haxe.Exception.caught(caught) : caught
+      });
       var v:Dynamic = expr(catchExpr.e);
       restore(oldDeclared);
       return v;

@@ -18,6 +18,7 @@ class TestMain
     run("script functions", testScriptFunctions);
     run("closures", testClosures);
     run("control flow", testControlFlow);
+    run('catch', testCatch);
     run("array indexing", testArrayIndexing);
     run("truthiness", testTruthiness);
     run("invalid syntax", testInvalidSyntax);
@@ -75,6 +76,14 @@ class TestMain
   static function testClosures():Void
   {
     assertEquals(12, executeFixture("closures.hxs"));
+  }
+
+  static function testCatch():Void
+  {
+    assertEquals('boom', execute("var r = ''; try { throw 'boom'; } catch (e) { r = e.message; } r;"));
+    assertEquals('boom', execute("var r = ''; try { throw 'boom'; } catch (e:Dynamic) { r = e; } r;"));
+    assertEquals('boom', execute("var r = ''; try { throw 'boom'; } catch (e:String) { r = e; } r;"));
+    assertEquals('ok', execute("var r = 'ok'; try { r; } catch (e) { r = 'caught'; } r;"));
   }
 
   static function testControlFlow():Void
