@@ -1,12 +1,15 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.types;
 
 import polymod.util.Util;
-import polymod.hscript._internal.Expr;
+import polymod.hscript._internal.backend.Interp;
+import polymod.hscript._internal.tools.Printer;
+import polymod.hscript._internal.types.Expr;
+import polymod.hscript._internal.types.PolymodScriptClass;
 
-@:allow(polymod.hscript._internal.PolymodEnumValue)
+@:allow(polymod.hscript._internal.types.PolymodEnumValue)
 class PolymodEnum
 {
-  static final _staticUsingFunctionsCache:Map<String, Map<String, PolymodScriptClass.StaticExtensionDispatcher>> = [];
+  static final _staticUsingFunctionsCache:Map<String, Map<String, StaticExtensionDispatcher>> = [];
 
   /**
    * Internal cache for active `PolymodEnum` instances to optimize and prevent redundant allocations.
@@ -15,14 +18,13 @@ class PolymodEnum
 
   var _e:EnumDecl;
 
-
   /**
    * Cache storing resolved enum fields, which can either be a `PolymodEnumValue` (for constants)
    * or a variadic function constructor (for enums requiring arguments).
    */
   var _fieldCach:Map<String, Dynamic> = new Map<String, Dynamic>();
 
-  public var usingFunctionsCache:Map<String, PolymodScriptClass.StaticExtensionDispatcher> = [];
+  public var usingFunctionsCache:Map<String, StaticExtensionDispatcher> = [];
 
   public function new(e:EnumDecl)
   {
@@ -144,7 +146,7 @@ class PolymodEnum
 
     if (_staticUsingFunctionsCache.exists(fullEnumName)) return usingFunctionsCache = _staticUsingFunctionsCache.get(fullEnumName);
 
-    var list:Map<String, PolymodScriptClass.StaticExtensionDispatcher> = [];
+    var list:Map<String, StaticExtensionDispatcher> = [];
     for (m in _e.meta)
     {
       if (m.name == ':using')

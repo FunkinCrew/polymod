@@ -1,7 +1,12 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.types.reference;
 
-import polymod.hscript._internal.Expr;
 import polymod.util.Util;
+import polymod.hscript._internal.backend.Interp;
+import polymod.hscript._internal.types.Expr;
+import polymod.hscript._internal.types.PolymodAbstractScriptClass;
+import polymod.hscript._internal.types.PolymodScriptClass;
+import polymod.hscript._internal.types.reference.PolymodCppiaClassReference;
+import polymod.hscript._internal.types.reference.PolymodStaticClassReference;
 
 using Lambda;
 using StringTools;
@@ -14,7 +19,6 @@ using StringTools;
 class PolymodStaticClassReference
 {
   public var cls:Null<ClassDecl>;
-
   public var canInstantiate(get, never):Bool;
 
   public function get_canInstantiate():Bool

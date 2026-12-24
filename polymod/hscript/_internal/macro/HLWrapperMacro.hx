@@ -1,15 +1,16 @@
-package polymod.hscript._internal;
+package polymod.hscript._internal.macro;
 
 #if (!macro && hl)
-@:build(polymod.hscript._internal.HLWrapperMacro.buildWrapperClass())
-class HLMath extends Math {}
+@:build(polymod.hscript._internal.macro.HLWrapperMacro.buildWrapperClass())
+class HLMath extends Math
+{
+}
 
-@:build(polymod.hscript._internal.HLWrapperMacro.buildWrapperClass())
+@:build(polymod.hscript._internal.macro.HLWrapperMacro.buildWrapperClass())
 @:haxe.warning("-WDeprecated")
 class HLStd extends Std
 {
-  public static function is(v:Dynamic, t:Dynamic)
-    return isOfType(v, t);
+  public static function is(v:Dynamic, t:Dynamic) return isOfType(v, t);
 
   public static function isOfType(v:Dynamic, t:Dynamic):Bool
   {
@@ -17,7 +18,9 @@ class HLStd extends Std
     // We do a hack since we can't just do isOfType(v, hl.Bytes)
     if (t == String && !Std.isOfType(v, String))
     {
-      function bytesTest(_:hl.Bytes) {}
+      function bytesTest(_:hl.Bytes)
+      {
+      }
       try
       {
         bytesTest(v);
@@ -74,15 +77,14 @@ class HLWrapperMacro
   {
     if (field == null) throw 'Field is null';
 
-    var newField:Field =
-      {
-        name: field.name,
-        doc: field.doc,
-        meta: null,
-        pos: field.pos,
-        access: [APublic, AStatic, AInline],
-        kind: null
-      };
+    var newField:Field = {
+      name: field.name,
+      doc: field.doc,
+      meta: null,
+      pos: field.pos,
+      access: [APublic, AStatic, AInline],
+      kind: null
+    };
 
     function populateNewField(t:Type):Bool
     {
@@ -92,28 +94,28 @@ class HLWrapperMacro
           var ty = lz();
           return populateNewField(ty);
         case TFun(args, ret):
-          var funcArgs:Array<FunctionArg> = [
-            for (arg in args)
-              {
-                name: arg.name,
-                opt: arg.opt,
-                type: Context.toComplexType(arg.t)
-              }
-          ];
+          var funcArgs:Array<FunctionArg> = [for (arg in args) {
+            name: arg.name,
+            opt: arg.opt,
+            type: Context.toComplexType(arg.t)
+          }];
           var ret = Context.toComplexType(ret);
           var callArgs:Array<Expr> = [for (arg in funcArgs) macro $i{arg.name}];
-          var funcParams:Array<TypeParamDecl> = [for (p in field.params) {name: p.name, constraints: getConstraints(p.t)}];
+          var funcParams:Array<TypeParamDecl> = [for (p in field.params) {
+            name: p.name,
+            constraints: getConstraints(p.t)
+          }];
           var body:Expr = macro $p{[cls.name, field.name]}($a{callArgs});
 
-          newField.kind = FFun(
-            {
-              args: funcArgs,
-              params: funcParams,
-              ret: ret,
-              expr: doesReturnVoid(ret) ? (macro $body) : (macro return $body)
-            });
+          newField.kind = FFun({
+            args: funcArgs,
+            params: funcParams,
+            ret: ret,
+            expr: doesReturnVoid(ret) ? (macro $body) : (macro return $body)
+          });
           return true;
-        default: false;
+        default:
+          false;
       }
     }
 
@@ -128,7 +130,8 @@ class HLWrapperMacro
         case FVar(_, _):
           // We're overriding a VARIABLE, it shouldn't be modifiable
           FieldType.FProp('default', 'null', Context.toComplexType(field.type), macro $p{[cls.name, field.name]});
-        default: throw "Not implemented!";
+        default:
+          throw "Not implemented!";
       }
 
       return {
@@ -150,12 +153,11 @@ class HLWrapperMacro
       name: 'toString',
       access: [APublic],
       pos: cls.pos,
-      kind: FFun(
-        {
-          args: [],
-          ret: macro :String,
-          expr: macro return $v{cls.name}
-        })
+      kind: FFun({
+        args: [],
+        ret: macro :String,
+        expr: macro return $v{cls.name}
+      })
     };
   }
 
@@ -166,10 +168,13 @@ class HLWrapperMacro
       case TInst(_.get() => c, _):
         switch (c.kind)
         {
-          case KTypeParameter(consts): [for (c in consts) Context.toComplexType(c)];
-          default: throw 'Invalid class kind, it is not a TypeParameter';
+          case KTypeParameter(consts):
+            [for (c in consts) Context.toComplexType(c)];
+          default:
+            throw 'Invalid class kind, it is not a TypeParameter';
         }
-      case _: throw '$t has not been implemented!';
+      case _:
+        throw '$t has not been implemented!';
     }
   }
 
@@ -177,8 +182,10 @@ class HLWrapperMacro
   {
     return switch (rt)
     {
-      case TPath(tp): tp.name == "Void";
-      default: false;
+      case TPath(tp):
+        tp.name == "Void";
+      default:
+        false;
     }
   }
 }
