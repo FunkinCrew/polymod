@@ -1040,30 +1040,30 @@ class Interp
   private function resetVariables()
   {
     variables = new Map<String, Dynamic>();
-    variables.set("null", null);
-    variables.set("true", true);
-    variables.set("false", false);
-    variables.set("trace", Reflect.makeVarArgs(function(el)
-    {
-      var inf = posInfos();
-      var v = el.shift();
-      if (el.length > 0) inf.customParams = el;
-      haxe.Log.trace(Std.string(v), inf);
-    }));
-
-    variables.set("Math", #if hl polymod.hscript._internal.HLWrapperMacro.HLMath #else Math #end);
-    variables.set("Std", #if hl polymod.hscript._internal.HLWrapperMacro.HLStd #else Std #end);
-
-    variables.set("Array", Array);
-    variables.set("Bool", Bool);
-    variables.set("Dynamic", Dynamic);
-    variables.set("Float", Float);
-    variables.set("Int", Int);
-    variables.set("String", String);
 
     if (defaultVariables == null)
     {
-      defaultVariables = variables.copy();
+      defaultVariables = new Map<String, Dynamic>();
+      defaultVariables.set("null", null);
+      defaultVariables.set("true", true);
+      defaultVariables.set("false", false);
+      defaultVariables.set("trace", Reflect.makeVarArgs(function(el)
+      {
+        var inf = posInfos();
+        var v = el.shift();
+        if (el.length > 0) inf.customParams = el;
+        haxe.Log.trace(Std.string(v), inf);
+      }));
+
+      defaultVariables.set("Math", #if hl polymod.hscript._internal.HLWrapperMacro.HLMath #else Math #end);
+      defaultVariables.set("Std", #if hl polymod.hscript._internal.HLWrapperMacro.HLStd #else Std #end);
+
+      defaultVariables.set("Array", Array);
+      defaultVariables.set("Bool", Bool);
+      defaultVariables.set("Dynamic", Dynamic);
+      defaultVariables.set("Float", Float);
+      defaultVariables.set("Int", Int);
+      defaultVariables.set("String", String);
     }
   }
 
@@ -2067,6 +2067,11 @@ class Interp
     {
       // NOTE: id may exist but be null
       return variables.get(id);
+    }
+
+    if (defaultVariables.exists(id))
+    {
+      return defaultVariables.get(id);
     }
 
     // OVERRIDE CHANGE: Allow access to modules for calling static functions.
