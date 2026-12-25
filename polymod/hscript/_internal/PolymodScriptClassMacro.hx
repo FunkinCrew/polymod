@@ -23,6 +23,23 @@ class PolymodScriptClassMacro
   static inline final METADATA_RESOURCE_NAME:String = 'PolymodScriptClassMacro_METADATA';
 
   /**
+   * Returns a list of scripted classes that implements the `HScriptedClass` interface.
+   * This is here to maintain backwards compatibility from before you were able to extend everything.
+   *
+   * @return An expression containing a map of superclasses to their scripted classes
+   */
+  public static macro function listHScriptedClasses():ExprOf<Array<String>>
+  {
+    if (!onGenerateCallbackRegistered)
+    {
+      onGenerateCallbackRegistered = true;
+      haxe.macro.Context.onGenerate(onGenerate);
+    }
+
+    return macro polymod.hscript._internal.PolymodScriptClassMacro.fetchHScriptedClasses();
+  }
+
+  /**
    * @return An expression containing a map of abstract classes to their implementations
    */
   public static macro function listAbstractImpls():ExprOf<Map<String, AbstractImplEntry>>
@@ -137,6 +154,9 @@ class PolymodScriptClassMacro
   {
     packageEntries.clear();
 
+    var hscriptedClassType:ClassType = MacroUtil.getClassType('polymod.hscript.HScriptedClass');
+    var hscriptedClassEntries:Array<String> = [];
+
     // Reset these, since onGenerate persists across multiple builds.
     var abstractImplEntries:Array<Array<String>> = [];
     var typedefEntries:{classes:Array<Array<String>>, enums:Array<Array<String>>} = {
@@ -155,8 +175,6 @@ class PolymodScriptClassMacro
       switch (type)
       {
         case TInst(t, _params):
-          // Parse classes to check if they are `HScriptedClass` implementations, for processing later.
-
           var classType:ClassType = t.get();
           var classPack:String = classType.pack.join('.');
           var classPath:String = t.toString();
@@ -234,6 +252,16 @@ class PolymodScriptClassMacro
           }
           else
           {
+            if (MacroUtil.implementsInterface(classType, hscriptedClassType))
+            {
+              var superClass:Null<ClassType> = classType.superClass != null ? classType.superClass.t.get() : null;
+
+              if (superClass == null) throw 'No superclass for ' + classPath;
+
+              var superClassPath:String = superClass.pack.concat([superClass.name]).join(".");
+              hscriptedClassEntries.push(superClassPath);
+            }
+
             var interfacesImplemented:Array<Ref<ClassType>> = [for (inter in classType.interfaces) inter.t];
             var superCls:ClassType = classType.superClass?.t?.get() ?? null;
             while (superCls != null)
@@ -410,6 +438,7 @@ class PolymodScriptClassMacro
     }
 
     var metaData = {
+      hscriptedClasses: hscriptedClassEntries,
       abstractImpls: abstractImplEntries,
       typedefs: typedefEntries,
       packages: packageEntries,
@@ -860,6 +889,20 @@ class PolymodScriptClassMacro
     var metaDataHXSF:String = haxe.Resource.getString(METADATA_RESOURCE_NAME);
     _metadata = haxe.Unserializer.run(metaDataHXSF);
     return _metadata;
+  }
+
+  public static function fetchHScriptedClasses():Array<String>
+  {
+    var metaData = fetchMetadata();
+
+    if (metaData.hscriptedClasses != null)
+    {
+      return metaData.hscriptedClasses;
+    }
+    else
+    {
+      throw 'No hscriptedClasses found in PolymodScriptClassMacro!';
+    }
   }
 
   public static function fetchAbstractImpls():Map<String, AbstractImplEntry>
