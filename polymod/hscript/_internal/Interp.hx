@@ -4307,15 +4307,15 @@ class Interp
       return PolymodScriptClass.isOfType;
     }
 
+    var oCls:String = Util.getTypeNameOf(o);
+
     // Backwards compatibility for scripts using HScriptedClass.init
     // isHScriptedClass(o) only works with class instances
     // so we look for a specific field to double-check the type
-    if ((f == 'init' || f == 'scriptInit') && o._isHScriptedClass)
+    if ((f == 'init' || f == 'scriptInit') && o._isHScriptedClass && PolymodScriptClass.hscriptedClassesImpls.contains(oCls))
     {
       return Reflect.makeVarArgs((args:Array<Dynamic>) -> return o.scriptInit(args[0], args.slice(1)));
     }
-
-    var oCls:String = Util.getTypeNameOf(o);
 
     #if POLYMOD_STRICT_SYNTAX
     if (!checkPrivateAccess(o, f))
