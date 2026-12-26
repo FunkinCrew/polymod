@@ -40,6 +40,7 @@ class PolymodAssetLibrary
   public var modIds:Array<String> = [];
   public var modDirs:Array<String> = [];
   public var ignoredFiles:Array<String> = [];
+  public var modIgnoreById:Map<String, Array<String>> = new Map();
 
   var parseRules:ParseRules;
   var frameworkParams:FrameworkParams;
@@ -49,6 +50,8 @@ class PolymodAssetLibrary
   var dirCache:SafeMap<Array<String>>;
   // Fast lookup for ignored files using Map instead of array searches
   var ignoredFilesCache:SafeMap<Bool>;
+  // Cache for per-mod ignored file checks
+  var modIgnoredCache:SafeMap<Bool>;
   // Cache for file existence checks
   var fileExistsCache:SafeMap<Bool>;
   // Cache for asset types to avoid repeated extension parsing
@@ -87,6 +90,7 @@ class PolymodAssetLibrary
     ignoredFiles:Array<String>,
     extensionMap:Map<String, PolymodAssetType>,
     assetPrefix:String = 'assets/',
+    ?modIgnoreById:Map<String, Array<String>>,
 
     #if firetongue
     ?firetongue:FireTongue,
@@ -95,6 +99,7 @@ class PolymodAssetLibrary
   {
     dirCache = new SafeMap<Array<String>>();
     ignoredFilesCache = new SafeMap<Bool>();
+    modIgnoredCache = new SafeMap<Bool>();
     fileExistsCache = new SafeMap<Bool>();
     assetTypeCache = new SafeMap<PolymodAssetType>();
     textCache = new SafeMap<String>();
@@ -107,6 +112,7 @@ class PolymodAssetLibrary
     this.parseRules = parseRules;
     this.frameworkParams = frameworkParams;
     this.ignoredFiles = ignoredFiles.copy();
+    this.modIgnoreById = modIgnoreById ?? new Map<String, Array<String>>();
     this.extensions = extensionMap;
     this.assetPrefix = assetPrefix;
 
@@ -207,6 +213,7 @@ class PolymodAssetLibrary
       params.ignoredFiles,
       params.extensionMap,
       params.assetPrefix,
+      params.modIgnoreById,
 
       #if firetongue
       params.firetongue,
@@ -246,6 +253,7 @@ class PolymodAssetLibrary
   {
     dirCache.clear();
     ignoredFilesCache.clear();
+    modIgnoredCache.clear();
     fileExistsCache.clear();
     assetTypeCache.clear();
     allFilesCache = null;
@@ -681,6 +689,7 @@ class PolymodAssetLibrary
     // Filter
     return result.filter((id) -> {
       if (isAssetExcluded(id)) return false;
+      if (modId != '' && isAssetExcludedForMod(modId, id)) return false;
 
       if (type == null) return true;
 
@@ -776,6 +785,7 @@ class PolymodAssetLibrary
     }
     else
     {
+      if (isAssetExcludedForMod(modId, idStripped)) return false;
       return fileSystem.existsByModId(idStripped, modId);
     }
   }
@@ -793,6 +803,7 @@ class PolymodAssetLibrary
     while (i-- > 0)
     {
       if (i >= modIds.length) continue;
+      if (isAssetExcludedForMod(modIds[i], idStripped)) continue;
       if (cachedFileSystemExists(Util.pathJoin(modDirs[i], idStripped))) return modIds[i];
     }
     return null;
@@ -885,6 +896,9 @@ class PolymodAssetLibrary
     id = stripAssetsPrefix(id);
     for (modDir in modDirs)
     {
+      var modId = resolveModIdForDir(modDir);
+      if (isAssetExcludedForMod(modId, id)) continue;
+
       #if firetongue
       if (localeAssetPrefix != null)
       {
@@ -1019,8 +1033,10 @@ class PolymodAssetLibrary
 
     all ??= [];
 
+    var modId = resolveModIdForDir(modDir);
     for (file in all)
     {
+      if (isAssetExcludedForMod(modId, file)) continue;
       var ext:String = Path.extension(file).toLowerCase();
       var assetType = getAssetType(ext);
       assetTypes.set(file, assetType);
@@ -1206,6 +1222,62 @@ class PolymodAssetLibrary
     return false;
   }
 
+  function resolveModIdForDir(modDir:String):Null<String>
+  {
+    if (modDir == null || modDirs == null || modIds == null) return null;
+
+    var idx = modDirs.indexOf(modDir);
+    if (idx != -1 && idx < modIds.length) return modIds[idx];
+
+    return null;
+  }
+
+  function normalizeIgnorePath(path:String):String
+  {
+    var p = path.replace("\\", "/");
+    while (p.startsWith("./"))
+      p = p.substr(2);
+    if (p.startsWith(assetPrefix)) p = p.substr(assetPrefix.length);
+    return p;
+  }
+
+  function matchesIgnorePattern(relPath:String, patterns:Array<String>):Bool
+  {
+    if (patterns == null || patterns.length == 0) return false;
+    var p = normalizeIgnorePath(relPath);
+
+    for (raw in patterns)
+    {
+      if (raw == null) continue;
+      var pat = normalizeIgnorePath(raw.trim());
+      if (pat == "") continue;
+
+      if (pat.endsWith("/"))
+      {
+        if (p.startsWith(pat) || p.indexOf("/" + pat) != -1) return true;
+      }
+      else if (p == pat || p.startsWith(pat + "/") || p.endsWith("/" + pat))
+      {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public function isAssetExcludedForMod(modId:String, id:String):Bool
+  {
+    if (modId == null) return false;
+    var patterns = modIgnoreById.get(modId);
+    if (patterns == null || patterns.length == 0) return false;
+
+    var key = modId + ":" + id;
+    if (modIgnoredCache.exists(key)) return modIgnoredCache.get(key);
+
+    var excluded = matchesIgnorePattern(id, patterns);
+    modIgnoredCache.set(key, excluded);
+    return excluded;
+  }
+
   public function destroy():Void
   {
     backend?.destroy();
@@ -1259,6 +1331,11 @@ typedef PolymodAssetLibraryParams =
    * (optional) list of files it ignore in this mod asset library (get the fallback version instead)
    */
   ?ignoredFiles:Array<String>,
+
+  /**
+   * (optional) per-mod ignore lists keyed by mod ID to exclude files or folders from that mod.
+   */
+  ?modIgnoreById:Map<String, Array<String>>,
 
   /**
    * (optional) maps file extensions to asset types. This ensures e.g. text files with unfamiliar extensions are handled properly.
