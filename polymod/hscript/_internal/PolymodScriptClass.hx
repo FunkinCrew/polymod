@@ -1973,8 +1973,7 @@ class PolymodScriptClass
   {
     var createUsingFromNative = (cls:Class<Dynamic>) ->
     {
-      if (cls == null)
-        return null;
+      if (cls == null) return null;
 
       var fields:Array<String> = Type.getClassFields(cls);
       if (fields.length == 0) return null;
@@ -1982,9 +1981,15 @@ class PolymodScriptClass
       var usingMap:Map<String, StaticExtensionField> = [];
 
       var noUsingFields:Array<String> = PolymodFinalMacro.getNoUsingFieldsOf(clsName);
+      var classOverrides:Map<String, {?aliasName:String, ?aliasClass:Class<Dynamic>}> = staticFieldOverrides.get(cls);
+
       for (clsField in fields)
       {
-        if (blacklistedStaticFields.exists(cls) && blacklistedStaticFields.get(cls).contains(clsField) || noUsingFields.contains(clsField)) continue;
+        var fieldOverride = classOverrides != null ? classOverrides.get(clsField) : null;
+        var targetCls:Class<Dynamic> = (fieldOverride != null && fieldOverride.aliasClass != null) ? fieldOverride.aliasClass : cls;
+        var targetFieldName:String = (fieldOverride != null && fieldOverride.aliasName != null) ? fieldOverride.aliasName : clsField;
+
+        if (blacklistedStaticFields.exists(targetCls) && blacklistedStaticFields.get(targetCls).contains(targetFieldName) || noUsingFields.contains(clsField)) continue;
 
         var candidateData = staticExtensionFields.get(clsName)?.get(clsField);
         if (candidateData != null)
@@ -1993,15 +1998,17 @@ class PolymodScriptClass
           continue;
         }
 
-        var field:Dynamic = Reflect.getProperty(cls, clsField);
+        var field:Dynamic = Reflect.getProperty(targetCls, targetFieldName);
         if (!Reflect.isFunction(field)) continue;
 
+        var targetSourceName:String = (targetCls != cls) ? Type.getClassName(targetCls) : clsName;
+
         usingMap.set(clsField, {
-          sourceClassName: clsName,
+          sourceClassName: targetSourceName,
           signatureType: null,
           invoker: (params:Array<Dynamic>) ->
           {
-            return Reflect.callMethod(cls, field, params);
+            return Reflect.callMethod(targetCls, field, params);
           }
         });
       }
@@ -2020,8 +2027,7 @@ class PolymodScriptClass
         switch (fld.kind)
         {
           case KFunction(f):
-            if (f.args.length == 0 || fld.meta.exists((m) -> m.name == ':noUsing'))
-              continue;
+            if (f.args.length == 0 || fld.meta.exists((m) -> m.name == ':noUsing')) continue;
 
             usingMap.set(fld.name, {
               sourceClassName: path,
@@ -2046,8 +2052,7 @@ class PolymodScriptClass
     else
     {
       var cls:Class<Dynamic> = null;
-      if (importOverrides.exists(clsName))
-        cls = importOverrides.get(clsName);
+      if (importOverrides.exists(clsName)) cls = importOverrides.get(clsName);
       else
         cls = Type.resolveClass(clsName);
       return createUsingFromNative(cls);
