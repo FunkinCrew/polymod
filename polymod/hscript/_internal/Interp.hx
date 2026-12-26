@@ -112,6 +112,8 @@ class Interp
 
   static var _scriptPersistentFields:SafeMap<Map<String, Dynamic>> = new SafeMap<Map<String, Dynamic>>();
 
+  static var _staticFieldsListCache:SafeMap<Array<String>> = new SafeMap<Array<String>>();
+
   static var _staticFieldDeclCache:SafeMap<FieldDecl> = new SafeMap<FieldDecl>();
 
   static var _classDeclUsingCache:SafeMap<Map<String, PolymodScriptClass.StaticExtensionDispatcher>> = new SafeMap<Map<String, PolymodScriptClass.StaticExtensionDispatcher>>();
@@ -1103,6 +1105,7 @@ class Interp
 
     // Clear the script class descriptors.
     _scriptClassDescriptors.clear();
+    _staticFieldsListCache.clear();
     _staticFieldDeclCache.clear();
     scriptClassOrigins.clear();
     registryStamp++;
@@ -4376,6 +4379,8 @@ class Interp
     }
     #end
 
+    checkHasField(o, f);
+
     // Otherwise, we assume the field is fine to use.
     if (Std.isOfType(o, PolymodStaticAbstractReference))
     {
@@ -4574,6 +4579,8 @@ class Interp
     }
 
     var calledFromClass = inSuperChain(o);
+    
+    checkHasField(o, f);
 
     // Otherwise, we assume the field is fine to use.
     if (Std.isOfType(o, PolymodStaticAbstractReference))
@@ -4697,6 +4704,136 @@ class Interp
   inline function isHScriptedClass(o:Dynamic):Bool
   {
     return Std.isOfType(o, HScriptedClass) || (o != null && o._asc != null);
+  }
+
+  function checkHasField(o:Dynamic, f:String):Void
+  {
+    var typeName:String = Util.getTypeNameOf(o);
+
+    if (typeName == "Object") return;
+
+    var fieldsList:Array<String> = [];
+
+    if (o is PolymodScriptClass)
+    {
+      fieldsList = cast(o, PolymodScriptClass).getAllFields();
+      typeName = Util.getScriptClassName(o);
+    }
+    else if (o is PolymodStaticClassReference)
+    {
+      typeName = Util.getScriptClassName(o);
+      fieldsList = PolymodScriptClass.getScriptClassStaticFields(typeName);
+    }
+    else if (o is PolymodEnum)
+    {
+      var enm:PolymodEnum = cast o;
+      typeName = enm.getFullName();
+      fieldsList = enm.getAllFields();
+    }
+    else if (o is PolymodStaticAbstractReference)
+    {
+      var absRef:PolymodStaticAbstractReference = cast o;
+      typeName = absRef.absName;
+      fieldsList = absRef.getAllFields();
+    }
+    else if (o is Class || o is Enum)
+    {
+      // Some classes (such as Math on certain targets) expose fields via Reflect.field even when omitted by Type.getClassFields.
+      if (Reflect.field(o, f) != null) return;
+
+      if (o is Class)
+      {
+        fieldsList = PolymodAbstractScriptClass.retrieveClassFields(o);
+      }
+      else
+      {
+        fieldsList = Type.getEnumConstructs(o);
+      }
+    }
+    else
+    {
+      if (isHScriptedClass(o) && o._asc != null)
+      {
+        typeName = Util.getScriptClassName(o._asc);
+        fieldsList = o._asc.getAllFields();
+      }
+      else fieldsList = PolymodAbstractScriptClass.retrieveClassObjectFields(o);
+    }
+
+    if (fieldsList.contains(f)) return;
+
+    error(EUnknownField(typeName, f, suggestField(f, fieldsList)));
+  }
+
+  function suggestField(name:String, candidates:Array<String>):Null<String>
+  {
+    if (name == null || name.length == 0 || candidates == null || candidates.length == 0) return null;
+
+    var bestMatch:Null<String> = null;
+    var bestScore:Int = 0x7FFFFFFF;
+    var lowerName:String = name.toLowerCase();
+    var maxAllowed:Int = if (name.length <= 4) 1 else Std.int(Math.min(4, Math.max(2, Math.floor(name.length * 0.4))));
+
+    for (candidate in candidates)
+    {
+      if (candidate == null || candidate == name) continue;
+
+      // Avoid matching tiny 1-char fields like "x" or "y" against short typos like "se"
+      if (name.length <= 2 && candidate.length <= 2) continue;
+      if (Math.abs(name.length - candidate.length) > maxAllowed) continue;
+
+      var dist:Int = editDistance(lowerName, candidate.toLowerCase());
+      if (dist == 0 && name != candidate) dist += 1;
+
+      if (dist <= maxAllowed && dist < bestScore)
+      {
+        bestScore = dist;
+        bestMatch = candidate;
+      }
+    }
+
+    return bestMatch;
+  }
+
+  /**
+   * Computes the edit distance between two strings (used to suggest
+   * the closest field name on typos).
+   *
+   * Based on the Levenshtein distance algorithm (Wagner-Fischer):
+   * https://en.wikipedia.org/wiki/Levenshtein_distance
+   */
+  function editDistance(a:String, b:String):Int
+  {
+    var lenA:Int = a.length;
+    var lenB:Int = b.length;
+    if (lenA == 0) return lenB;
+    if (lenB == 0) return lenA;
+
+    var prev:Array<Int> = [for (j in 0...lenB + 1) j];
+    var curr:Array<Int> = [for (_ in 0...lenB + 1) 0];
+
+    for (i in 1...lenA + 1)
+    {
+      curr[0] = i;
+      var ca:Int = a.charCodeAt(i - 1);
+      for (j in 1...lenB + 1)
+      {
+        var cb:Int = b.charCodeAt(j - 1);
+        var cost:Int = (ca == cb) ? 0 : 1;
+        var del:Int = prev[j] + 1;
+        var ins:Int = curr[j - 1] + 1;
+        var sub:Int = prev[j - 1] + cost;
+
+        var minVal:Int = del < ins ? del : ins;
+        if (sub < minVal) minVal = sub;
+        curr[j] = minVal;
+      }
+      var tmp = prev;
+      prev = curr;
+      curr = tmp;
+    }
+
+    return prev[lenB];
   }
 
   public function registerModules(module:Array<ModuleDecl>, ?origin:String = "hscript"):Void
@@ -5774,18 +5911,7 @@ class Interp
         if (ref == null) ref = classImport.abs?.absImpl;
         if (ref != null)
         {
-          fields = ref is Enum ? Type.getEnumConstructs(ref) : Type.getClassFields(ref);
-
-          // Resolve properties associated with getter methods
-          for (fldName in fields)
-          {
-            if (fldName.indexOf('get_') == 0)
-            {
-              var propName:String = fldName.substr(4);
-              if (!fields.contains(propName))
-                fields.push(propName);
-            }
-          }
+          fields = ref is Enum ? Type.getEnumConstructs(ref) : PolymodAbstractScriptClass.retrieveClassFields(ref);
 
           for (fieldName in fields)
           {
@@ -6070,8 +6196,7 @@ class Interp
     #if POLYMOD_CPPIA
     if (!_scriptClassDescriptors.exists(clsName) && PolymodCppiaClassReference.hasCppiaClass(clsName))
     {
-      var cppiaCls = PolymodCppiaClassReference.getCppiaClass(clsName);
-      return cppiaCls != null && Type.getClassFields(cppiaCls).contains(fieldName);
+      return getScriptClassStaticFields(clsName).contains(fieldName);
     }
     #end
 
@@ -6087,7 +6212,7 @@ class Interp
     if (!_scriptClassDescriptors.exists(clsName) && PolymodCppiaClassReference.hasCppiaClass(clsName))
     {
       var cppiaCls = PolymodCppiaClassReference.getCppiaClass(clsName);
-      return cppiaCls != null && Type.getClassFields(cppiaCls).contains(fnName) && Reflect.isFunction(Reflect.field(cppiaCls, fnName));
+      return cppiaCls != null && getScriptClassStaticFields(clsName).contains(fnName) && Reflect.isFunction(Reflect.field(cppiaCls, fnName));
     }
     #end
 
@@ -6102,6 +6227,43 @@ class Interp
     }
 
     return false;
+  }
+
+  public function getScriptClassStaticFields(clsName:String):Array<String>
+  {
+    if (_staticFieldsListCache.exists(clsName))
+    {
+      return _staticFieldsListCache.get(clsName);
+    }
+
+    #if POLYMOD_CPPIA
+    if (!_scriptClassDescriptors.exists(clsName) && PolymodCppiaClassReference.hasCppiaClass(clsName))
+    {
+      var cppiaCls = PolymodCppiaClassReference.getCppiaClass(clsName);
+      var cppiaFields:Array<String> = cppiaCls != null ? PolymodAbstractScriptClass.retrieveClassFields(cppiaCls) : [];
+      _staticFieldsListCache.set(clsName, cppiaFields);
+      return cppiaFields;
+    }
+    #end
+
+    var cls:Null<ClassDecl> = _scriptClassDescriptors.get(clsName);
+    if (cls == null)
+    {
+      Polymod.error(SCRIPTED_CLASS_NOT_REGISTERED, 'Scripted class $clsName has not been defined.', SCRIPT_RUNTIME);
+      return [];
+    }
+
+    var fields:Array<String> = ["scriptInit", "listScriptClasses"];
+    for (f in cls.staticFields)
+    {
+      if (!fields.contains(f.name))
+      {
+        fields.push(f.name);
+      }
+    }
+
+    _staticFieldsListCache.set(clsName, fields);
+    return fields;
   }
 
   public function getScriptClassStaticField(clsName:String, fieldName:String, bypassAccessor:Bool = false):Null<Dynamic>
