@@ -905,6 +905,7 @@ class Polymod
     if (!scriptsNeedClearing) return;
 
     scriptsNeedClearing = false;
+    polymod.hscript._internal.PolymodScriptClass.scriptsInitialized = false;
 
     @:privateAccess
     polymod.hscript._internal.PolymodScriptClass.clearScriptedClasses();
