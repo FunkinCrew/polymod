@@ -94,7 +94,7 @@ class PromiseUtil
   {
     var promise:Promise<T> = new Promise<T>();
 
-    if (futures.length == 0) promise.complete(null);
+    if (futures.length == 0) throw 'any() called with no futures';
 
     var errors:Array<Dynamic> = [];
 
@@ -128,7 +128,7 @@ class PromiseUtil
   {
     var promise:Promise<T> = new Promise<T>();
 
-    if (futures.length == 0) promise.complete(null);
+    if (futures.length == 0) throw 'race() called with no futures';
 
     for (future in futures)
     {
