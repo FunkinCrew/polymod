@@ -62,6 +62,10 @@ class Interp
   private static var _scriptEnumDescriptors:SafeMap<EnumDecl> = new SafeMap<EnumDecl>();
   private static var _scriptTypedefs:Map<String, Bool> = new Map<String, Bool>();
 
+  /**
+   * Changes when the registry changes.
+   * Compare with the lookup stamp to ensure any local chaches stay up-to-date.
+   */
   public static var registryStamp:Int = 0;
   public static var nullSafeAccess:Bool = false;
 

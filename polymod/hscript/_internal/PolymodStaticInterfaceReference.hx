@@ -108,10 +108,20 @@ class PolymodStaticInterfaceReference
     {
       if (_interfaceCache.exists(id)) return _interfaceCache.get(id);
 
-      var ref:PolymodStaticInterfaceReference = new PolymodStaticInterfaceReference(id);
-      _interfaceCache.set(id, ref);
+      try
+      {
+        var ref:PolymodStaticInterfaceReference = new PolymodStaticInterfaceReference(id);
+        _interfaceCache.set(id, ref);
 
-      return ref;
+        return ref;
+      }
+      catch (e:String)
+      {
+        Polymod.error(SCRIPT_PARSE_FAILED, 'Failed to load interface "$id", script classes cannot implement it:\n$e', SCRIPT_RUNTIME);
+        @:privateAccess Interp._scriptInterfaceDescriptors.remove(id);
+        Interp.registryStamp++;
+        return null;
+      }
     }
   }
 
@@ -258,7 +268,7 @@ class PolymodStaticInterfaceReference
               {
                 if (Type.enumConstructor(toAddField.kind) != Type.enumConstructor(listField.kind))
                 {
-                  errorFields.push('Field "${toAddField.name}" of "$toAddInterfaceId" has different property access than in "$toAddInterfaceId"');
+                  errorFields.push('Field "${toAddField.name}" of "$toAddInterfaceId" has different property access than in "$listId"');
                 }
                 else
                 {
@@ -287,6 +297,7 @@ class PolymodStaticInterfaceReference
   {
     var fieldsDecl = new InterfaceFields();
     var scriptDecl = Interp.findScriptInterfaceDescriptor(key);
+    if (scriptDecl == null) throw 'Interface "$key" is not loaded.';
 
     fieldsDecl.set(key, scriptDecl.fields);
 
