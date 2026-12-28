@@ -300,9 +300,11 @@ class Polymod
               INIT
             );
           }
-
-          // API version matches
-          modsToLoad.push(meta);
+          else
+          {
+            // API version matches
+            modsToLoad.push(meta);
+          }
         }
       }
     }
@@ -323,9 +325,11 @@ class Polymod
               INIT
             );
           }
-
-          // API version matches
-          modsToLoad.push(meta);
+          else
+          {
+            // API version matches
+            modsToLoad.push(meta);
+          }
         }
       }
     }
