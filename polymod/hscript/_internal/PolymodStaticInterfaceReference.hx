@@ -66,7 +66,8 @@ class PolymodStaticInterfaceReference
   public static function cacheScriptedInterfaces():Void
   {
     @:privateAccess
-    for (key in Interp._scriptInterfaceDescriptors.keys())
+    var keys:Array<String> = [for (key in Interp._scriptInterfaceDescriptors.keys()) key];
+    for (key in keys)
     {
       tryBuild(key);
     }
