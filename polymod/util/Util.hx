@@ -104,7 +104,15 @@ class Util
     if (format != null)
     {
       var mergeText = getModText(mergeFile, modId);
-      return format.merge(baseText, mergeText, id);
+      try
+      {
+        return format.merge(baseText, mergeText, id);
+      }
+      catch (e:Dynamic)
+      {
+        Polymod.error(ASSET_MERGE_FAILED, 'Could not merge "$mergeFile" from mod "$modId" into "$id", so it was skipped:\n$e');
+        return baseText;
+      }
     }
     else
     {
@@ -122,8 +130,17 @@ class Util
     var format:BaseParseFormat = parseRules.get(id) ?? parseRules.get(extension) ?? parseRules.get('.$extension');
     if (format != null)
     {
-      var appendText = getModText(Util.pathJoin(PolymodConfig.appendFolder, id), modId);
-      return format.append(baseText, appendText, id);
+      var appendFile = Util.pathJoin(PolymodConfig.appendFolder, id);
+      var appendText = getModText(appendFile, modId);
+      try
+      {
+        return format.append(baseText, appendText, id);
+      }
+      catch (e:Dynamic)
+      {
+        Polymod.error(ASSET_APPEND_FAILED, 'Could not append "$appendFile" from mod "$modId" to "$id", so it was skipped:\n$e');
+        return baseText;
+      }
     }
     return baseText;
   }
