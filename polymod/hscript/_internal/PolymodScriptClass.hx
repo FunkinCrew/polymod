@@ -666,6 +666,11 @@ class PolymodScriptClass
           return false;
       }
     }
+    catch (err:Dynamic)
+    {
+      Polymod.error(SCRIPT_PARSE_FAILED, 'Error while parsing script ${path}:\n${err}', SCRIPT_RUNTIME);
+      return false;
+    }
   }
 
   #if lime
@@ -683,7 +688,6 @@ class PolymodScriptClass
       try
       {
         registerScriptClassByString(text, path);
-        promise.complete(true);
       }
       catch (err:Expr.Error)
       {
@@ -703,7 +707,17 @@ class PolymodScriptClass
             Polymod.error(SCRIPT_PARSE_FAILED, 'Error while parsing script ${path}#${errLine}: ' + '\n' + 'An unknown error occurred: ${err}', SCRIPT_RUNTIME);
         }
         promise.error(err);
+        return;
       }
+      catch (err:Dynamic)
+      {
+        Polymod.error(SCRIPT_PARSE_FAILED, 'Error while parsing script ${path}:\n${err}', SCRIPT_RUNTIME);
+        promise.error(err);
+        return;
+       }
+
+      // ALWAYS complete if an error isn't thrown.
+      promise.complete(true);
     }).onError((err) -> {
       if (err == '404')
       {
