@@ -21,7 +21,7 @@ class PromiseUtil
   {
     var promise:Promise<Array<T>> = new Promise<Array<T>>();
 
-    if (futures.length == 0) promise.complete(futures);
+    if (futures.length == 0) promise.complete([]);
 
     var results:Array<T> = [];
 
@@ -94,7 +94,7 @@ class PromiseUtil
   {
     var promise:Promise<T> = new Promise<T>();
 
-    if (futures.length == 0) promise.complete(futures);
+    if (futures.length == 0) promise.complete(null);
 
     var errors:Array<Dynamic> = [];
 
@@ -128,7 +128,7 @@ class PromiseUtil
   {
     var promise:Promise<T> = new Promise<T>();
 
-    if (futures.length == 0) promise.complete(futures);
+    if (futures.length == 0) promise.complete(null);
 
     for (future in futures)
     {
