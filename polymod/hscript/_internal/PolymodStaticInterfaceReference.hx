@@ -79,7 +79,8 @@ class PolymodStaticInterfaceReference
   public static function clearScriptedInterfaces():Void
   {
     @:privateAccess
-    for (key in Interp._scriptInterfaceDescriptors.keys())
+    var keys:Array<String> = [for (key in Interp._scriptInterfaceDescriptors.keys()) key];
+    for (key in keys)
     {
       var ref = _interfaceCache.get(key);
       if (ref != null)
@@ -88,7 +89,7 @@ class PolymodStaticInterfaceReference
         ref._fieldsDecl.clear();
         ref._fieldsDecl = null;
       }
-      _interfaceCache.remove(ref.id);
+      _interfaceCache.remove(key);
     }
   }
 
