@@ -20,6 +20,9 @@ class PromiseUtil
   public static function all<T>(cls:Class<Promise<T>>, futures:Array<Future<T>>):Future<Array<T>>
   {
     var promise:Promise<Array<T>> = new Promise<Array<T>>();
+
+    if (futures.length == 0) promise.complete(futures);
+
     var results:Array<T> = [];
 
     for (future in futures)
@@ -51,6 +54,8 @@ class PromiseUtil
   public static function allSettled<T>(cls:Class<Promise<T>>, futures:Array<Future<T>>):Future<Array<Future<T>>>
   {
     var promise:Promise<Array<Future<T>>> = new Promise<Array<Future<T>>>();
+
+    if (futures.length == 0) promise.complete(futures);
 
     var resolved:Int = 0;
 
@@ -88,6 +93,9 @@ class PromiseUtil
   public static function any<T>(cls:Class<Promise<T>>, futures:Array<Future<T>>):Future<T>
   {
     var promise:Promise<T> = new Promise<T>();
+
+    if (futures.length == 0) promise.complete(futures);
+
     var errors:Array<Dynamic> = [];
 
     for (future in futures)
@@ -119,6 +127,9 @@ class PromiseUtil
   public static function race<T>(cls:Class<Promise<T>>, futures:Array<Future<T>>):Future<T>
   {
     var promise:Promise<T> = new Promise<T>();
+
+    if (futures.length == 0) promise.complete(futures);
+
     for (future in futures)
     {
       future.onComplete(function(value)
