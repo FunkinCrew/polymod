@@ -1086,10 +1086,15 @@ class Interp
             if (v.set != null && (v.set == 'never' || v.set == 'set' && v.get != null && v.get == 'get') && field.meta.findIndex((m) -> m.name == ':isVar') == -1)
               continue;
 
-            var value:Dynamic = PolymodScriptClass.getScriptClassStaticField(key, field.name);
+            // Getting the static field with getScriptClassStaticField can call the initializer for unaccessed fields.
+            // If this throws an error, it can cause other values to not be saved.
+
+            // Read the stored value directly.
+            var prefixedName:String = '$key#${field.name}';
+            if (!this.variables.exists(prefixedName)) continue;
 
             persistentFields ??= new Map<String, Dynamic>();
-            persistentFields.set(field.name, value);
+            persistentFields.set(field.name, this.variables.get(prefixedName));
           default:
             // Don't save functions.
         }
