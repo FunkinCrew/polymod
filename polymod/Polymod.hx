@@ -888,15 +888,23 @@ class Polymod
   }
 
   /**
+   * Enabled whenever scripts START being registered.
+   * Disabled when scripts are cleared.
+   *
+   * Used to ensure scripts get cleared after a failed script initialization.
+   */
+  static var scriptsNeedClearing:Bool = false;
+
+  /**
    * Clears all scripted functions and any registered scripted classes from the cache.
    * This is useful if you want to reload the scripts later.
    */
   public static function clearScripts():Void
   {
     // Don't clear scripts several times.
-    if (!polymod.hscript._internal.PolymodScriptClass.scriptsInitialized) return;
+    if (!scriptsNeedClearing) return;
 
-    polymod.hscript._internal.PolymodScriptClass.scriptsInitialized = false;
+    scriptsNeedClearing = false;
 
     @:privateAccess
     polymod.hscript._internal.PolymodScriptClass.clearScriptedClasses();
@@ -913,6 +921,7 @@ class Polymod
   static function prepareRegisterScriptedClasses():Void
   {
     Polymod.clearScripts();
+    scriptsNeedClearing = true;
     Parser.resetPreprocessorValues();
     polymod.patch.Patches.setLoadOrder(assetLibrary?.modIds ?? []);
 
