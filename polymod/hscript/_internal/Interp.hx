@@ -2598,45 +2598,77 @@ class Interp
     var purged:Bool = false;
 
     // This CREATES a new function in memory, that we call later.
-    var newFun:Dynamic = Reflect.makeVarArgs((args:Array<Dynamic>)->
+    var newFun:Dynamic = Reflect.makeVarArgs(function (args:Array<Dynamic>):Dynamic
     {
       // Skip if this function threw an uncaught error previously.
       if (purged) return null;
 
       if (args == null) args = [];
 
-      validateArgumentCount(params, args, name);
-
-      // make sure mandatory args are forced
-      var args2 = [];
-      var pos = 0;
-      for (p in params)
+      try
       {
-        if (pos < args.length)
+        validateArgumentCount(params, args, name);
+
+        // make sure mandatory args are forced
+        var args2 = [];
+        var pos = 0;
+        for (p in params)
         {
-          var arg = args[pos++];
-          if (arg == null && p.value != null)
+          if (pos < args.length)
           {
-            args2.push(expr(p.value));
+            var arg = args[pos++];
+            if (arg == null && p.value != null)
+            {
+              args2.push(expr(p.value));
+            }
+            else
+            {
+              args2.push(arg);
+            }
           }
           else
           {
-            args2.push(arg);
+            if (p.value != null)
+            {
+              args2.push(expr(p.value));
+            }
+            else
+            {
+              args2.push(null);
+            }
           }
         }
-        else
-        {
-          if (p.value != null)
-          {
-            args2.push(expr(p.value));
-          }
-          else
-          {
-            args2.push(null);
-          }
-        }
+        args = args2;
       }
-      args = args2;
+      catch (err:Dynamic)
+      {
+        // Exception while parsing arguments.
+
+        // Check if the error might get caught later.
+        if (me.currentFunction != null) throw err;
+        if (inTry) throw err;
+
+        // An uncaught error was thrown, purge the function.
+        purged = true;
+
+        var callerClsDecl = me._classDeclOverride;
+        me._classDeclOverride = capturedClassDeclOverride;
+
+        if (err is Expr.Error)
+        {
+          PolymodScriptClass.reportError(err, getClassFullyQualifiedName(), '${name ?? capturedFunctionName}.anonymous');
+          return null;
+        }
+
+        Polymod.error(
+          SCRIPT_RUNTIME_EXCEPTION,
+          'An uncaught exception was thrown while calling anonymous function "${getClassFullyQualifiedName()}.${name ?? capturedFunctionName}.anonymous()":\n$err\n${Util.fetchCallStack()}',
+          SCRIPT_RUNTIME
+        );
+
+        me._classDeclOverride = callerClsDecl;
+        return null;
+      }
 
       var old = me.locals;
       var oldDepth = me.depth;
@@ -2708,8 +2740,28 @@ class Interp
         }
         catch (err:Dynamic)
         {
-          restoreContext();
-          throw err;
+
+          if (oldFunctionName != null)
+          {
+            // Function was called by another script
+            restoreContext();
+            throw err;
+          } else {
+            // Function was called by the game.
+            if (err is Expr.Error)
+            {
+              PolymodScriptClass.reportError(err, getClassFullyQualifiedName(), '$name.anonymous');
+              return null;
+            }
+
+            Polymod.error(
+              SCRIPT_RUNTIME_EXCEPTION,
+              'An uncaught exception was thrown while calling anonymous function "${getClassFullyQualifiedName()}.$name.anonymous()":\n$err\n${Util.fetchCallStack()}',
+              SCRIPT_RUNTIME
+            );
+
+            r = null;
+          }
         }
       }
 
