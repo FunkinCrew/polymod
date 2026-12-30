@@ -1095,26 +1095,24 @@ class PolymodAssetLibrary
 
     if (redirectPath == null || redirectPath == '') return [];
 
+    if (!cachedFileSystemExists(redirectPath))
+    {
+      Polymod.error(ASSET_REDIRECT_MISSING_DIRECTORY, 'Failed to load core asset redirect $redirectPath : Directory does not exist!', INIT);
+      return [];
+    }
+
     redirectPath = Util.pathJoin(redirectPath, pathPrefix);
 
     var all:Array<String> = [];
 
     try
     {
-      if (cachedFileSystemExists(redirectPath))
-      {
-        all = fileSystem.readDirectoryRecursive(redirectPath);
-      }
-      else
-      {
-        Polymod.error(ASSET_REDIRECT_MISSING_DIRECTORY, 'Failed to load core asset redirect $redirectPath : Directory does not exist!', INIT);
-        throw('ModAssetLibrary.initRedirectPath("$redirectPath") failed: Directory does not exist!');
-      }
+      all = fileSystem.readDirectoryRecursive(redirectPath);
     }
     catch (msg:Dynamic)
     {
       Polymod.error(ASSET_REDIRECT_FAILED, 'Failed to load core asset redirect $redirectPath : $msg', INIT);
-      throw('ModAssetLibrary.initRedirectPath("$redirectPath") failed: $msg');
+      return [];
     }
 
     for (f in all)
