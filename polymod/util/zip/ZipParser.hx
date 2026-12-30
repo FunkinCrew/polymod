@@ -79,16 +79,30 @@ class ZipParser
     buildFileHandle();
     if (fileHandle == null) throw 'Failed to read ZIP file!';
 
-    fileHandle.seek(-22, SeekEnd); // 22 is the smallest the eocd can be, so we start here
-    var tmpbuf = Bytes.alloc(4);
-    fileHandle.readBytes(tmpbuf, 0, 4);
+    // Look for the record at the end of the file.
+    fileHandle.seek(0, SeekEnd);
+
+    // Grab the tail of the ZIP, capped at 65,536 bytes. The signature must be in here.
+    // This fixes an issue where corrupt zips would cause the app to read the whole file.
+    var fileSize:Int = fileHandle.tell();
+    var tailSize:Int = Std.int(Math.min(fileSize, EndOfCentralDirectoryRecord.MAX_SIZE));
+    var tailStart:Int = fileSize - tailSize;
+    fileHandle.seek(tailStart, SeekBegin);
+    var tail:Bytes = fileHandle.read(tailSize);
+
     // keep sliding backwards until we find a signature match (dunno if this is the best way to do this, but it works)
-    while (tmpbuf.getInt32(0) != EndOfCentralDirectoryRecord.SIGNATURE)
+    var recordPos:Int = tailSize - EndOfCentralDirectoryRecord.MIN_SIZE;
+    var isAtRecord:Bool = tail.getInt32(recordPos) == EndOfCentralDirectoryRecord.SIGNATURE;
+    while (recordPos >= 0 && !isAtRecord)
     {
-      fileHandle.seek(-5, SeekCur);
-      fileHandle.readBytes(tmpbuf, 0, 4);
+      recordPos--;
+      isAtRecord = tail.getInt32(recordPos) == EndOfCentralDirectoryRecord.SIGNATURE;
     }
-    this.endOfCentralDirectoryRecord = new EndOfCentralDirectoryRecord(fileHandle, -4);
+
+    if (recordPos < 0) throw 'No end-of-central-directory record found, the file is incomplete or not a ZIP file.';
+
+    fileHandle.seek(tailStart + recordPos, SeekBegin);
+    this.endOfCentralDirectoryRecord = new EndOfCentralDirectoryRecord(fileHandle);
 
     cleanupFileHandle();
   }
@@ -666,6 +680,16 @@ class CentralDirectoryFileHeader extends Header
 @:nullSafety
 class EndOfCentralDirectoryRecord extends Header
 {
+  /**
+   * Size in bytes of a record without a comment, the minimum.
+   */
+  public static inline final MIN_SIZE:Int = 22;
+
+  /**
+   * Size in bytes of a record with the longest possible comment, the maximum.
+   */
+  public static inline final MAX_SIZE:Int = MIN_SIZE + 0xFFFF;
+
   /**
    * End of central directory signature = 0x06054b50
    */
