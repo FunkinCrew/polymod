@@ -5642,7 +5642,7 @@ class Interp
       {
         allPaths.push(currentPath);
 
-        var superClassDesc = _scriptClassDescriptors.get(current);
+        var superClassDesc = _scriptClassDescriptors.get(currentPath);
         var superClass:Null<CType> = superClassDesc?.extend;
 
         if (superClass != null) {
@@ -5656,11 +5656,11 @@ class Interp
       if (currentPath != null) {
         allPaths.push(currentPath);
         // Record the circular path.
-        circularExtends.set(path, allPaths.join('->'))
+        circularExtends.set(path, allPaths.join('->'));
       }
     }
 
-    for (path => chain in circularClasses)
+    for (path => chain in circularExtends)
     {
       // Report invalid circular dependencies and exclude them.
       Polymod.error(SCRIPT_PARSE_FAILED, 'Could not load scripted class "$path", its superclasses form a circular dependency: $chain', SCRIPT_RUNTIME);
