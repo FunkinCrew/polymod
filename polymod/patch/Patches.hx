@@ -115,7 +115,7 @@ class Patches
     {
       if (decl.meta == null || decl.meta.length == 0) continue;
 
-      var targets:Array<Array<Dynamic>> = [];
+      var targets:Array<Dynamic> = [];
       var options:PatchOptions = {};
       for (m in decl.meta)
       {
@@ -161,11 +161,11 @@ class Patches
       var patchMeta:Null<Array<Dynamic>> = Reflect.field(meta, 'patch');
       if (patchMeta == null) continue;
 
-      var targets:Array<Array<Dynamic>> = [];
+      var targets:Array<Dynamic> = [];
 
       // One @patch gives its argument list, several give one list each.
       if (patchMeta.length > 0 && Std.isOfType(patchMeta[0], String)) targets.push(patchMeta);
-      else for (t in patchMeta) targets.push(cast t);
+      else for (t in patchMeta) targets.push(t);
 
       var options:PatchOptions = {};
       var priority:Null<Array<Dynamic>> = Reflect.field(meta, 'patchPriority');
@@ -192,7 +192,7 @@ class Patches
     };
   }
 
-  static function registerTargets(clsName:String, owner:String, targets:Array<Array<Dynamic>>, options:PatchOptions, prefixFn:Null<PatchState->Void>,
+  static function registerTargets(clsName:String, owner:String, targets:Array<Dynamic>, options:PatchOptions, prefixFn:Null<PatchState->Void>,
       postfixFn:Null<PatchState->Void>):Void
   {
     if (prefixFn == null && postfixFn == null)
@@ -201,9 +201,10 @@ class Patches
       return;
     }
 
+    // One target per @patch annotation
     for (target in targets)
     {
-      if (target.length < 2 || target[0] == null || target[1] == null)
+      if (!Std.isOfType(target, Array) || target.length < 2 || target[0] == null || target[1] == null)
       {
         Polymod.error(SCRIPT_PATCH, 'Class $clsName has a @patch without a class name and function name.', SCRIPT_RUNTIME);
         continue;
