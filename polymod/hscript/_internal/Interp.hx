@@ -5630,6 +5630,42 @@ class Interp
       }
     }
 
+    // Once all superclasses are resolved, look for circular inheritance and report them.
+    var circularExtends:Map<String, String> = [];
+
+    for (path => cls in _scriptClassDescriptors)
+    {
+      var allPaths:Array<String> = [];
+      var currentPath:Null<String> = path;
+
+      while (currentPath != null && !allPaths.contains(currentPath))
+      {
+        allPaths.push(currentPath);
+
+        var superClassDesc = _scriptClassDescriptors.get(current);
+        var superClass:Null<CType> = superClassDesc?.extend;
+
+        if (superClass != null) {
+          currentPath = Printer.printType(superClass);
+          currentPath = currentPath.split('<')[0]; // Remove type parameters
+        } else {
+          currentPath = null;
+        }
+      }
+
+      if (currentPath != null) {
+        allPaths.push(currentPath);
+        // Record the circular path.
+        circularExtends.set(path, allPaths.join('->'))
+      }
+    }
+
+    for (path => chain in circularClasses)
+    {
+      // Report invalid circular dependencies and exclude them.
+      Polymod.error(SCRIPT_PARSE_FAILED, 'Could not load scripted class "$path", its superclasses form a circular dependency: $chain', SCRIPT_RUNTIME);
+      removeClass(path);
+    }
 
     function removeInterface(path:String)
     {
