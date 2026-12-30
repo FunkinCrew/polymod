@@ -5858,11 +5858,6 @@ class Interp
           // Check if this is a scripted class.
           if (resolveImportedScriptClass(classImport))
           {
-            if (PolymodScriptClass.blacklistedScriptClasses.contains(classImport.fullPath))
-            {
-              validImports.set(classImport.name, null);
-              continue;
-            }
             validImports.set(classImport.name, classImport);
             continue;
           }
