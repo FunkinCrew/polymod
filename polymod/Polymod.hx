@@ -1142,6 +1142,7 @@ class Polymod
             {
               Polymod.error(SCRIPT_NOT_FOUND, 'Could not find file "$textPath"');
               results.set(path, false);
+              continue;
             }
           }
           Polymod.debug('Registering scripted class "$path"');
@@ -1204,7 +1205,11 @@ class Polymod
               break;
             }
           }
-          if (!Polymod.assetLibrary.exists(path)) throw 'Couldn\'t find file "$textPath" (tried libraries ${libraryIds})';
+          if (!Polymod.assetLibrary.exists(path))
+          {
+            Polymod.error(SCRIPT_NOT_FOUND, 'Could not find file "$textPath" (tried libraries ${libraryIds})');
+            continue;
+          }
         }
         var future = polymod.hscript._internal.PolymodScriptClass.registerScriptClassByPathAsync(path);
         if (future != null) futures.push(future);
