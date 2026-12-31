@@ -255,18 +255,7 @@ class Polymod
 
     if (params.errorCallback != null) onError = params.errorCallback;
 
-    var modRoot = params.modRoot;
-    if (modRoot == null)
-    {
-      if (params.fileSystemParams.modRoot != null)
-      {
-        modRoot = params.fileSystemParams.modRoot;
-      }
-      else
-      {
-        modRoot = './mods';
-      }
-    }
+    var modRoot = params.modRoot ?? params.fileSystemParams?.modRoot ?? './mods';
 
     params.modIds ??= [];
     params.dirs ??= [];
@@ -434,6 +423,11 @@ class Polymod
 
   public static function getLoadedModDirs():Array<String>
   {
+    if (assetLibrary == null)
+    {
+      Polymod.warning(POLYMOD_NOT_INITIALIZED, 'Polymod is not loaded yet, cannot list loaded mods.', INIT);
+      return [];
+    }
     return assetLibrary.modDirs;
   }
 
@@ -630,6 +624,13 @@ class Polymod
    */
   public static function reload():Array<ModMetadata>
   {
+    // Check if Polymod is loaded.
+    if (prevParams == null || assetLibrary == null)
+    {
+      Polymod.warning(POLYMOD_NOT_INITIALIZED, 'Polymod is not loaded yet, cannot reload mods.', INIT);
+      return [];
+    }
+
     var newParams = Reflect.copy(prevParams);
     // Keep the same file system between reloads.
     newParams.customFilesystem = assetLibrary.fileSystem;
@@ -1113,6 +1114,12 @@ class Polymod
    */
   public static function registerAllScriptClasses():Map<String, Bool>
   {
+    if (assetLibrary == null)
+    {
+      Polymod.warning(POLYMOD_NOT_INITIALIZED, 'Polymod is not loaded yet, cannot register script classes.', INIT);
+      return [];
+    }
+
     Polymod.info(SCRIPT_PARSE_START, 'Parsing script classes...');
     prepareRegisterScriptedClasses();
 
@@ -1178,6 +1185,12 @@ class Polymod
    */
   public static function registerAllScriptClassesAsync():lime.app.Future<Array<lime.app.Future<Bool>>>
   {
+    if (assetLibrary == null)
+    {
+      Polymod.warning(POLYMOD_NOT_INITIALIZED, 'Polymod is not loaded yet, cannot register script classes.', INIT);
+      return lime.app.Future.withValue([]);
+    }
+
     Polymod.info(SCRIPT_PARSE_START, 'Parsing script classes asynchronously...');
     prepareRegisterScriptedClasses();
 
