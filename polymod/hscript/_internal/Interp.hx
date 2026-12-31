@@ -2494,7 +2494,7 @@ class Interp
       case EThrow(e):
         // If there is a try/catch block, the error will be caught.
         // If there is no try/catch block, the error will be reported.
-        error(EScriptThrow('${expr(e)}'));
+        error(EScriptThrow(expr(e)));
 
       case ETry(e, catches):
         // Resolve a try/catch block.
