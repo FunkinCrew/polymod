@@ -31,11 +31,11 @@ import polymod.util.Util;
 using Lambda;
 using StringTools;
 
-private enum Stop
+private enum abstract Stop(String)
 {
-  SBreak;
-  SContinue;
-  SReturn;
+  var SBreak;
+  var SContinue;
+  var SReturn;
 }
 
 /**
