@@ -92,11 +92,9 @@ class ZipParser
 
     // keep sliding backwards until we find a signature match (dunno if this is the best way to do this, but it works)
     var recordPos:Int = tailSize - EndOfCentralDirectoryRecord.MIN_SIZE;
-    var isAtRecord:Bool = tail.getInt32(recordPos) == EndOfCentralDirectoryRecord.SIGNATURE;
-    while (recordPos >= 0 && !isAtRecord)
+    while (recordPos >= 0 && tail.getInt32(recordPos) != EndOfCentralDirectoryRecord.SIGNATURE)
     {
       recordPos--;
-      isAtRecord = tail.getInt32(recordPos) == EndOfCentralDirectoryRecord.SIGNATURE;
     }
 
     if (recordPos < 0) throw 'No end-of-central-directory record found, the file is incomplete or not a ZIP file.';

@@ -1095,13 +1095,13 @@ class PolymodAssetLibrary
 
     if (redirectPath == null || redirectPath == '') return [];
 
+    redirectPath = Util.pathJoin(redirectPath, pathPrefix);
+
     if (!cachedFileSystemExists(redirectPath))
     {
       Polymod.error(ASSET_REDIRECT_MISSING_DIRECTORY, 'Failed to load core asset redirect $redirectPath : Directory does not exist!', INIT);
       return [];
     }
-
-    redirectPath = Util.pathJoin(redirectPath, pathPrefix);
 
     var all:Array<String> = [];
 

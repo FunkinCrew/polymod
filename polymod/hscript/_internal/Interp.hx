@@ -2746,14 +2746,10 @@ class Interp
             // Function was called by another script
             restoreContext();
             throw err;
-          } else {
+          }
+          else
+          {
             // Function was called by the game.
-            if (err is Expr.Error)
-            {
-              PolymodScriptClass.reportError(err, getClassFullyQualifiedName(), '$name.anonymous');
-              return null;
-            }
-
             Polymod.error(
               SCRIPT_RUNTIME_EXCEPTION,
               'An uncaught exception was thrown while calling anonymous function "${getClassFullyQualifiedName()}.$name.anonymous()":\n$err\n${Util.fetchCallStack()}',
