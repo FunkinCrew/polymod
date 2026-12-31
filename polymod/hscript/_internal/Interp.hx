@@ -31,11 +31,13 @@ import polymod.util.Util;
 using Lambda;
 using StringTools;
 
-private enum abstract Stop(String)
+private class Stop
 {
-  var SBreak;
-  var SContinue;
-  var SReturn;
+  public static final SBreak:Stop = new Stop();
+  public static final SContinue:Stop = new Stop();
+  public static final SReturn:Stop = new Stop();
+
+  function new() {}
 }
 
 /**
@@ -2461,11 +2463,11 @@ class Interp
 
       case EBreak:
         // `break;` in a loop.
-        throw SBreak;
+        throw Stop.SBreak;
 
       case EContinue:
         // `continue;` in a loop.
-        throw SContinue;
+        throw Stop.SContinue;
 
       case ECast(ei, _type):
         // Cast an expression.
@@ -2478,7 +2480,7 @@ class Interp
       case EReturn(e):
         // Resolve a return expression.
         returnValue = e == null ? null : expr(e);
-        throw SReturn;
+        throw Stop.SReturn;
 
       case EArray(e, index):
         // Resolve an array access.
