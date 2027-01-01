@@ -945,178 +945,99 @@ class Polymod
   }
 
   /**
+   * Loads a singular (`.cppia` files) and registers any classes provided through it.
+   */
+  public static function loadCppiaClass(binaryPath:String, ?results:Map<String, Bool>):Void
+  {
+    var libraryIds:Array<String> = Polymod.assetLibrary.listLibraries();
+    var path:String = binaryPath;
+
+    if (!Polymod.assetLibrary.exists(path))
+    {
+      for (libraryId in libraryIds)
+      {
+        if (Polymod.assetLibrary.exists('$libraryId:$binaryPath'))
+        {
+          path = '$libraryId:$binaryPath';
+          break;
+        }
+      }
+      if (!Polymod.assetLibrary.exists(path))
+      {
+        Polymod.error(SCRIPT_NOT_FOUND, 'Could not find file "$binaryPath"');
+        results.set(path, false);
+        return;
+      }
+
+      var data:haxe.io.Bytes = null;
+      try
+      {
+        data = Polymod.assetLibrary.getBytes(path);
+      }
+      catch (e:Dynamic)
+      {
+        Polymod.error(SCRIPT_NOT_FOUND, 'Could not read compiled script "$path": $e');
+        results.set(path, false);
+        return;
+      }
+
+      var registered = polymod.hscript._internal.PolymodCppiaClassReference.registerModule(data, path);
+      results.set(path, registered.length > 0);
+
+      if (registered.length == 0)
+      {
+        Polymod.warning(SCRIPT_PARSE_FAILED, 'Compiled script "$path" registered no classes, so nothing in it can be used.', SCRIPT_RUNTIME);
+      }
+    }
+  }
+
+  /**
    * Loads all compiled scripts (`.cppia` files) and registers any classes they provide.
    */
-  static function registerAllCppiaClasses(?results:Map<String, Bool>):Void
+  public static function registerAllCppiaClasses(?results:Map<String, Bool>):Void
   {
-    if (results == null) results = [];
-
     #if POLYMOD_CPPIA
     @:privateAccess {
-      var libraryIds:Array<String> = Polymod.assetLibrary.listLibraries();
-
       var allBytes:Array<String> = Polymod.assetLibrary.list(BYTES);
-
       var cppiaPaths:Array<String> = allBytes.filter(path -> PolymodConfig.cppiaClassExt.exists(ext -> path.endsWith(ext)));
 
       cppiaPaths = polymod.hscript._internal.PolymodCPPIATarget.select(cppiaPaths);
 
       for (binaryPath in cppiaPaths)
       {
-        var path = binaryPath;
-        if (!Polymod.assetLibrary.exists(path))
-        {
-          for (libraryId in libraryIds)
-          {
-            if (Polymod.assetLibrary.exists('$libraryId:$binaryPath'))
-            {
-              path = '$libraryId:$binaryPath';
-              break;
-            }
-          }
-          if (!Polymod.assetLibrary.exists(path))
-          {
-            Polymod.error(SCRIPT_NOT_FOUND, 'Could not find file "$binaryPath"');
-            results.set(path, false);
-            continue;
-          }
-        }
-
-        var data:haxe.io.Bytes = null;
-        try
-        {
-          data = Polymod.assetLibrary.getBytes(path);
-        }
-        catch (e:Dynamic)
-        {
-          Polymod.error(SCRIPT_NOT_FOUND, 'Could not read compiled script "$path": $e');
-          results.set(path, false);
-          continue;
-        }
-
-        var registered = polymod.hscript._internal.PolymodCppiaClassReference.registerModule(data, path);
-        results.set(path, registered.length > 0);
-
-        if (registered.length == 0)
-        {
-          Polymod.warning(SCRIPT_PARSE_FAILED, 'Compiled script "$path" registered no classes, so nothing in it can be used.', SCRIPT_RUNTIME);
-        }
+        loadCppiaClass(binaryPath, results);
       }
       polymod.hscript._internal.PolymodCppiaClassReference.unloadInactiveModules();
     }
     #end
   }
 
-  #if (POLYMOD_CPPIA && lime)
-  static function registerAllCppiaClassesAsync():Array<lime.app.Future<Bool>>
+  static function registerScriptClass(textPath:String, ?results:Map<String, Bool>):Void
   {
-    @:privateAccess {
-      var libraryIds:Array<String> = Polymod.assetLibrary.listLibraries();
-      var allBytes:Array<String> = Polymod.assetLibrary.list(BYTES);
-      var cppiaPaths:Array<String> = allBytes.filter(path -> PolymodConfig.cppiaClassExt.exists(ext -> path.endsWith(ext)));
+    var libraryIds:Array<String> = Polymod.assetLibrary.listLibraries();
+    var path:String = textPath;
 
-      cppiaPaths = polymod.hscript._internal.PolymodCPPIATarget.select(cppiaPaths);
-
-      var futures:Array<lime.app.Future<Bool>> = [];
-      for (binaryPath in cppiaPaths)
+    if (!Polymod.assetLibrary.exists(path))
+    {
+      for (libraryId in libraryIds)
       {
-        var path:String = binaryPath;
-        if (!Polymod.assetLibrary.exists(path))
+        if (Polymod.assetLibrary.exists('$libraryId:$textPath'))
         {
-          for (libraryId in libraryIds)
-          {
-            if (Polymod.assetLibrary.exists('$libraryId:$binaryPath'))
-            {
-              path = '$libraryId:$binaryPath';
-              break;
-            }
-          }
-          if (!Polymod.assetLibrary.exists(path))
-          {
-            Polymod.error(SCRIPT_NOT_FOUND, 'Could not find file "$binaryPath"');
-            continue;
-          }
-        }
-
-        var promise = new lime.app.Promise<Bool>();
-
-        futures.push(promise.future);
-        try
-        {
-          Polymod.assetLibrary.loadBytes(path).onComplete((bytes:Bytes) ->
-          {
-            try
-            {
-              var registered = polymod.hscript._internal.PolymodCppiaClassReference.registerModule(bytes, path);
-              if (registered.length == 0)
-              {
-                Polymod.warning(SCRIPT_PARSE_FAILED, 'Compiled script "$path" registered no classes, so nothing in it can be used.', SCRIPT_RUNTIME);
-              }
-              promise.complete(true);
-            }
-            catch (e)
-            {
-              promise.error(e);
-            }
-          }).onError((err) ->
-            {
-              if (err == '404')
-              {
-                Polymod.error(
-                  SCRIPT_PARSE_FAILED,
-                  'Error while loading compiled script "${path}", could not retrieve script contents (404 error)!',
-                  SCRIPT_RUNTIME
-                );
-              }
-              else
-              {
-                Polymod.error(SCRIPT_PARSE_FAILED, 'Error while parsing script ${path}: ' + '\n' + 'An unknown error occurred: ${err}', SCRIPT_RUNTIME);
-              }
-              promise.error(err);
-            });
-        }
-        catch (e:Dynamic)
-        {
-          Polymod.error(SCRIPT_NOT_FOUND, 'Could not read compiled script "$path": $e');
-          promise.error(e);
-          continue;
+          path = '$libraryId:$textPath';
+          break;
         }
       }
-      return futures;
+      if (!Polymod.assetLibrary.exists(path))
+      {
+        Polymod.error(SCRIPT_NOT_FOUND, 'Could not find file "$textPath"');
+        results.set(path, false);
+        return;
+      }
     }
-  }
-  #else
-  static function registerAllCppiaClassesAsync()
-  {
-    // Only error if we're not using Lime
-    #if POLYMOD_CPPIA
-    Polymod.error(SCRIPT_PARSE_FAILED, 'Asynchronous script loading with CPPIA is not supported on this platform!');
-    #end
-    return [];
-  }
-  #end
 
-  /**
-   * Preheat registered scripted classes without executing game code.
-   * This is normally called automatically after registration when
-   * PolymodConfig.scriptsPreheat is enabled.
-   */
-  public static function preheatScriptClasses():Void
-  {
-    if (!PolymodConfig.scriptsPreheat) return;
-
-    try
-    {
-      polymod.hscript._internal.ScriptPreheater.run();
-    }
-    catch (error:Dynamic)
-    {
-      Polymod.warning(
-        SCRIPT_PREHEAT_WARNING,
-        'Script preheat stopped safely after an internal checker error: ${Std.string(error)}. Script loading continues.',
-        SCRIPT_RUNTIME
-      );
-    }
+    Polymod.debug('Registering scripted class "$path"');
+    var result = polymod.hscript._internal.PolymodScriptClass.registerScriptClassByPath(path);
+    results.set(path, result);
   }
 
   /**
@@ -1137,56 +1058,141 @@ class Polymod
       var results:Map<String, Bool> = [];
 
       // Go through each script and parse any classes in them.
-      var potentialScripts:Array<String> = Polymod.assetLibrary.list(TEXT);
       var libraryIds:Array<String> = Polymod.assetLibrary.listLibraries();
+      var potentialScripts:Array<String> = Polymod.assetLibrary.list(TEXT);
+      var scriptsToLoad:Array<String> = potentialScripts.filter((path:String) -> PolymodConfig.scriptClassExt.exists(ext -> path.endsWith(ext)));
 
-      for (textPath in potentialScripts)
+      for (textPath in scriptsToLoad)
       {
-        if (PolymodConfig.scriptClassExt.exists(ext -> textPath.endsWith(ext)))
-        {
-          var path = textPath;
-          if (!Polymod.assetLibrary.exists(path))
-          {
-            for (libraryId in libraryIds)
-            {
-              if (Polymod.assetLibrary.exists('$libraryId:$textPath'))
-              {
-                path = '$libraryId:$textPath';
-                break;
-              }
-            }
-            if (!Polymod.assetLibrary.exists(path))
-            {
-              Polymod.error(SCRIPT_NOT_FOUND, 'Could not find file "$textPath"');
-              results.set(path, false);
-              continue;
-            }
-          }
-          Polymod.debug('Registering scripted class "$path"');
-          var result = polymod.hscript._internal.PolymodScriptClass.registerScriptClassByPath(path);
-          results.set(path, result);
-        }
+        registerScriptClass(textPath, results);
       }
 
       registerAllCppiaClasses(results);
 
-      #if hscript_typer
-      // in the future typed modules might have a use
-      // but for now we just ignore the typed modules that are returned
-      var _ = polymod.hscript._internal.PolymodTyperEx.typeAllModules();
-      #end
-      polymod.hscript._internal.Interp.validateImports();
-      Polymod.preheatScriptClasses();
-      polymod.hscript._internal.PolymodScriptClass.reloadPersistentStaticFields();
-      polymod.hscript._internal.PolymodScriptClass.scriptsInitialized = true;
-      polymod.patch.Patches.registerDeclared();
+      onScriptRegistrationComplete();
 
-      if (Polymod.onScriptsLoaded != null) Polymod.onScriptsLoaded();
       return results;
     }
   }
 
   #if lime
+  /**
+   * Load and interpret a single compiled script (`.cppia`) class asynchronously.
+   * @return A `Future` that provides `true` for success or an error if failed.
+   */
+  public static function registerCppiaClassAsync(binaryPath:String):lime.app.Future<Bool>
+  {
+    var libraryIds:Array<String> = Polymod.assetLibrary.listLibraries();
+    var path:String = binaryPath;
+    if (!Polymod.assetLibrary.exists(path))
+    {
+      for (libraryId in libraryIds)
+      {
+        if (Polymod.assetLibrary.exists('$libraryId:$binaryPath'))
+        {
+          path = '$libraryId:$binaryPath';
+          break;
+        }
+      }
+      if (!Polymod.assetLibrary.exists(path))
+      {
+        Polymod.error(SCRIPT_NOT_FOUND, 'Could not find file "$binaryPath"');
+        return null;
+      }
+    }
+
+    var promise = new lime.app.Promise<Bool>();
+    try
+    {
+      Polymod.assetLibrary.loadBytes(path).onComplete((bytes:Bytes) ->
+      {
+        try
+        {
+          var registered = polymod.hscript._internal.PolymodCppiaClassReference.registerModule(bytes, path);
+          if (registered.length == 0)
+          {
+            Polymod.warning(SCRIPT_PARSE_FAILED, 'Compiled script "$path" registered no classes, so nothing in it can be used.', SCRIPT_RUNTIME);
+          }
+          promise.complete(true);
+        }
+        catch (e)
+        {
+          promise.error(e);
+        }
+      }).onError((err) ->
+        {
+          if (err == '404')
+          {
+            Polymod.error(
+              SCRIPT_PARSE_FAILED,
+              'Error while loading compiled script "${path}", could not retrieve script contents (404 error)!',
+              SCRIPT_RUNTIME
+            );
+          }
+          else
+          {
+            Polymod.error(SCRIPT_PARSE_FAILED, 'Error while parsing script ${path}: ' + '\n' + 'An unknown error occurred: ${err}', SCRIPT_RUNTIME);
+          }
+          promise.error(err);
+        });
+    }
+    catch (e:Dynamic)
+    {
+      Polymod.error(SCRIPT_NOT_FOUND, 'Could not read compiled script "$path": $e');
+      promise.error(e);
+    }
+    return promise.future;
+  }
+
+  /**
+   * Get a list of all compiled scripts (`.cppia`), register them asynchronously, and register all classes.
+   * @return A list of futures for each compiled script being registered, providing `true` for success or an error if failed.
+   */
+  static function registerAllCppiaClassesAsync():Array<lime.app.Future<Bool>>
+  {
+    @:privateAccess {
+      var allBytes:Array<String> = Polymod.assetLibrary.list(BYTES);
+      var cppiaPaths:Array<String> = allBytes.filter(path -> PolymodConfig.cppiaClassExt.exists(ext -> path.endsWith(ext)));
+
+      cppiaPaths = polymod.hscript._internal.PolymodCPPIATarget.select(cppiaPaths);
+
+      var futures:Array<lime.app.Future<Bool>> = [];
+      for (binaryPath in cppiaPaths)
+      {
+        var future:lime.app.Future<Bool> = registerCppiaClassAsync(binaryPath);
+        if (future != null) futures.push(future);
+      }
+      return futures;
+    }
+  }
+
+  /**
+   * Load and interpret a singular script class asynchronously.
+   * @return A `Future` that provides `true` for success or an error if failed.
+   */
+  public static function registerScriptClassAsync(textPath:String):lime.app.Future<Bool>
+  {
+    var libraryIds:Array<String> = Polymod.assetLibrary.listLibraries();
+    var path:String = textPath;
+    if (!Polymod.assetLibrary.exists(path))
+    {
+      for (libraryId in libraryIds)
+      {
+        if (Polymod.assetLibrary.exists('$libraryId:$textPath'))
+        {
+          path = '$libraryId:$textPath';
+          break;
+        }
+      }
+      if (!Polymod.assetLibrary.exists(path))
+      {
+        Polymod.error(SCRIPT_NOT_FOUND, 'Could not find file "$textPath" (tried libraries ${libraryIds})');
+        return null;
+      }
+    }
+    return polymod.hscript._internal.PolymodScriptClass.registerScriptClassByPathAsync(path);
+  }
+
   /**
    * Get a list of all the available scripted classes (`.hxc` files), interpret them asynchronously, and register any classes.
    * Called on platforms that don't support synchronous file access.
@@ -1211,59 +1217,92 @@ class Polymod
 
     // Go through each script and parse any classes in them.
     var potentialScripts:Array<String> = Polymod.assetLibrary.list(TEXT);
-    var libraryIds:Array<String> = Polymod.assetLibrary.listLibraries();
+    var scriptsToLoad:Array<String> = potentialScripts.filter((path:String) -> PolymodConfig.scriptClassExt.exists(ext -> path.endsWith(ext)));
 
-    for (textPath in potentialScripts)
+    for (textPath in scriptsToLoad)
     {
-      if (PolymodConfig.scriptClassExt.exists(ext -> textPath.endsWith(ext)))
-      {
-        var path = textPath;
-        if (!Polymod.assetLibrary.exists(path))
-        {
-          for (libraryId in libraryIds)
-          {
-            if (Polymod.assetLibrary.exists('$libraryId:$textPath'))
-            {
-              path = '$libraryId:$textPath';
-              break;
-            }
-          }
-          if (!Polymod.assetLibrary.exists(path))
-          {
-            Polymod.error(SCRIPT_NOT_FOUND, 'Could not find file "$textPath" (tried libraries ${libraryIds})');
-            continue;
-          }
-        }
-        var future = polymod.hscript._internal.PolymodScriptClass.registerScriptClassByPathAsync(path);
-        if (future != null) futures.push(future);
-      }
+      var future:lime.app.Future<Bool> = registerScriptClassAsync(textPath);
+      if (future != null) futures.push(future);
     }
 
     return lime.app.Promise.allSettled(futures).then((results) ->
     {
-      #if POLYMOD_CPPIA
-      polymod.hscript._internal.PolymodCppiaClassReference.unloadInactiveModules();
-      #end
-
-      // Once all scripts have been registered, THEN validate the imports.
-      polymod.hscript._internal.Interp.validateImports();
-      Polymod.preheatScriptClasses();
-      polymod.hscript._internal.PolymodScriptClass.reloadPersistentStaticFields();
-      polymod.hscript._internal.PolymodScriptClass.scriptsInitialized = true;
-      polymod.patch.Patches.registerDeclared();
-
-      if (Polymod.onScriptsLoaded != null) Polymod.onScriptsLoaded();
+      onScriptRegistrationComplete();
 
       return lime.app.Future.withValue(results);
     });
   }
   #else
+  public static function registerScriptClassAsync():Bool
+  {
+    Polymod.error(SCRIPT_PARSE_FAILED, 'Asynchronous script loading is not supported on this platform!');
+    return false;
+  }
+
   public static function registerAllScriptClassesAsync():Array<Bool>
   {
     Polymod.error(SCRIPT_PARSE_FAILED, 'Asynchronous script loading is not supported on this platform!');
     return [];
   }
+
+  public static function registerCppiaClassAsync():Bool
+  {
+    // Only error if we're not using Lime
+    #if POLYMOD_CPPIA
+    Polymod.error(SCRIPT_PARSE_FAILED, 'Asynchronous script loading with CPPIA is not supported on this platform!');
+    #end
+    return false;
+  }
+
+  public static function registerAllCppiaClassesAsync()
+  {
+    // Only error if we're not using Lime
+    #if POLYMOD_CPPIA
+    Polymod.error(SCRIPT_PARSE_FAILED, 'Asynchronous script loading with CPPIA is not supported on this platform!');
+    #end
+    return [];
+  }
   #end
+
+  public static function onScriptRegistrationComplete():Void
+  {
+    #if POLYMOD_CPPIA
+    polymod.hscript._internal.PolymodCppiaClassReference.unloadInactiveModules();
+    #end
+
+    // Re-iterate through imports to validate potential scripted class imports.
+    polymod.hscript._internal.Interp.validateImports();
+
+    Polymod.preheatScriptClasses();
+    polymod.hscript._internal.PolymodScriptClass.reloadPersistentStaticFields();
+    polymod.hscript._internal.PolymodScriptClass.scriptsInitialized = true;
+    polymod.patch.Patches.registerDeclared();
+
+    if (Polymod.onScriptsLoaded != null) Polymod.onScriptsLoaded();
+  }
+
+  /**
+   * Preheat registered scripted classes without executing game code.
+   * This is normally called automatically after registration when
+   * PolymodConfig.scriptsPreheat is enabled.
+   */
+  public static function preheatScriptClasses():Void
+  {
+    if (!PolymodConfig.scriptsPreheat) return;
+
+    try
+    {
+      polymod.hscript._internal.ScriptPreheater.run();
+    }
+    catch (error:Dynamic)
+    {
+      Polymod.warning(
+        SCRIPT_PREHEAT_WARNING,
+        'Script preheat stopped safely after an internal checker error: ${Std.string(error)}. Script loading continues.',
+        SCRIPT_RUNTIME
+      );
+    }
+  }
 
   /**
    * Dispatch an error message with the severity `PolymodErrorType.ERROR`.
