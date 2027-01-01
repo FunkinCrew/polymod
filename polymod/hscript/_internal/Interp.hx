@@ -26,10 +26,12 @@ import haxe.Constraints.IMap;
 import haxe.PosInfos;
 import polymod.hscript._internal.Expr;
 import polymod.util.ThreadSafety.SafeMap;
+import polymod.util.PackageUtil;
 import polymod.util.Util;
 
 using Lambda;
 using StringTools;
+using polymod.util.PackageUtil;
 
 private class Stop
 {
@@ -222,7 +224,7 @@ class Interp
       // Try to retrieve a scripted class with this name in the same package.
       if (getClassDecl().pkg != null && getClassDecl().pkg.length > 0)
       {
-        var localClassId = getClassDecl().pkg.join('.') + '.' + cl;
+        var localClassId:String = PackageUtil.toFullPath(cl, getClassDecl().pkg);
         var clsRef = PolymodStaticClassReference.tryBuild(localClassId);
         if (clsRef != null) return tryBuildClass(clsRef, args);
       }
@@ -1192,18 +1194,6 @@ class Interp
     _scriptPersistentFields.clear();
   }
 
-  /**
-   * Perform a platform-independent check to convert an expression value to a boolean.
-   *
-   * @param value A script value used in a boolean condition.
-   * @return `true` only if `value` is... :true:...
-   *   `false` for any other values (including strings, numbers, etc).
-   */
-  static inline function isTrue(value:Dynamic):Bool
-  {
-    return (value is Bool) && (value : Bool);
-  }
-
   function initOps():Void
   {
     var me = this;
@@ -1225,8 +1215,8 @@ class Interp
     binops.set("<=", function(e1, e2) return me.expr(e1) <= me.expr(e2));
     binops.set(">", function(e1, e2) return me.expr(e1) > me.expr(e2));
     binops.set("<", function(e1, e2) return me.expr(e1) < me.expr(e2));
-    binops.set("||", function(e1, e2) return isTrue(me.expr(e1)) || isTrue(me.expr(e2)));
-    binops.set("&&", function(e1, e2) return isTrue(me.expr(e1)) && isTrue(me.expr(e2)));
+    binops.set("||", function(e1, e2) return Tools.isTrue(me.expr(e1)) || Tools.isTrue(me.expr(e2)));
+    binops.set("&&", function(e1, e2) return Tools.isTrue(me.expr(e1)) && Tools.isTrue(me.expr(e2)));
     binops.set("=", assign);
     binops.set("...", function(e1, e2) return new IntIterator(me.expr(e1), me.expr(e2)));
     binops.set("is", function(e1, e2) return PolymodScriptClass.isOfType(me.expr(e1), me.expr(e2))); // We use a special Std.isOfType to fix scripted classes.
@@ -1245,7 +1235,7 @@ class Interp
     assignOp("??" + "=", function(v1, v2) return v1 ?? v2);
 
     unops = new Map();
-    unops.set('!', function(e, _) return !isTrue(expr(e)));
+    unops.set('!', function(e, _) return !Tools.isTrue(expr(e)));
     unops.set('-', function(e, _) return -expr(e));
     unops.set('~', function(e, _) return ~expr(e));
     unops.set('++', function(e, prefix) return increment(e, prefix, 1));
@@ -1466,11 +1456,11 @@ class Interp
           var importedClass:ClassImport = getClassDecl().imports.get(id);
           if (importedClass != null && importedClass.field)
           {
-            var path:Array<String> = importedClass.fullPath.split('.');
+            var path:Array<String> = importedClass.fullPath.toPack();
             var ref:Dynamic = importedClass.cls;
             if (ref == null) ref = importedClass.enm;
             if (ref == null) ref = importedClass.abs;
-            if (ref == null) ref = PolymodStaticClassReference.tryBuild(importedClass.pkg.join('.'));
+            if (ref == null) ref = PolymodStaticClassReference.tryBuild(importedClass.pkg.toFullPack());
             if (ref != null)
             {
               if (ref is PolymodStaticClassReference && assignPrivateStaticSet(cast(ref, PolymodStaticClassReference).getFullyQualifiedName(), id, v)) return v;
@@ -2098,9 +2088,9 @@ class Interp
         // Check if it's a static field import
         if (importedClass.field)
         {
-          var path:Array<String> = importedClass.fullPath.split('.');
-          var clsName:String = importedClass.pkg.join('.');
-          var fldName:String = path[path.length - 1];
+          var path:Array<String> = importedClass.fullPath.toPack();
+          var clsName:String = importedClass.pkg.toFullPack();
+          var fldName:String = path.getPathName();
           var ref:Dynamic = importedClass.cls;
           if (ref == null) ref = importedClass.enm;
           if (ref == null) ref = importedClass.abs;
@@ -2157,15 +2147,15 @@ class Interp
         // Try to retrieve a scripted reference with this name in the same package.
         if (getClassDecl().pkg != null && getClassDecl().pkg.length > 0)
         {
-          var localClassId = getClassDecl().pkg.join('.') + '.' + id;
+          var clsPath:String = PackageUtil.toFullPath(id, getClassDecl().pkg);
 
-          var enumResult = PolymodEnum.tryBuild(localClassId);
+          var enumResult = PolymodEnum.tryBuild(clsPath);
           if (enumResult != null) return enumResult;
 
-          var resultInterface = PolymodStaticInterfaceReference.tryBuild(localClassId);
+          var resultInterface = PolymodStaticInterfaceReference.tryBuild(clsPath);
           if (resultInterface != null) return resultInterface;
 
-          var result = PolymodStaticClassReference.tryBuild(localClassId);
+          var result = PolymodStaticClassReference.tryBuild(clsPath);
           if (result != null) return result;
         }
 
@@ -2303,7 +2293,6 @@ class Interp
     return null;
   }
 
-
   /**
    * Tries to resolve the type of an imported class, which will end up in `cls`, `enm` or `abs`.
    * @param importedClass The import to resolve.
@@ -2314,7 +2303,7 @@ class Interp
   static function resolveImportedClass(importedClass:ClassImport, ignoreEnums:Bool = false, isFieldImport:Bool = false):Bool
   {
     // The path without the possibly included module name, which resolve methods disregard.
-    final modulelessPath:String = importedClass.pkg.slice(0, -1).concat([importedClass.name]).join('.');
+    final modulelessPath:String = PackageUtil.toFullPath(importedClass.name, importedClass.pkg, true);
     var paths:Array<String> = [importedClass.fullPath, modulelessPath];
     // If this is a static field import, we only search for the host class
     paths = isFieldImport ? [importedClass.pkg.join('.')] : paths;
@@ -2447,7 +2436,7 @@ class Interp
       case EIf(econd, e1, e2):
         // Resolve an if/else block.
         // Use `isTrue()` for conditions so every target agrees on which values count as true.
-        if (isTrue(expr(econd))) return expr(e1);
+        if (Tools.isTrue(expr(econd))) return expr(e1);
 
         return (e2 != null) ? expr(e2) : null;
 
@@ -2513,7 +2502,7 @@ class Interp
 
       case ETernary(econd, e1, e2):
         // Resolve a ternary expression.
-        return isTrue(expr(econd)) ? expr(e1) : expr(e2);
+        return Tools.isTrue(expr(econd)) ? expr(e1) : expr(e2);
 
       case ESwitch(e, cases, defaultCase):
         // Resolve a switch/case expression.
@@ -3413,7 +3402,7 @@ class Interp
           visitExpr(e);
 
         case EIf(cond, e1, e2):
-          visitExpr(isTrue(expr(cond)) ? e1 : (e2 ?? return));
+          visitExpr(Tools.isTrue(expr(cond)) ? e1 : (e2 ?? return));
 
         case EBinop('=>', e1, e2):
           if (!isMap)
@@ -3914,14 +3903,14 @@ class Interp
     do
     {
       if (!loopRun(bodyFn)) break;
-    } while (isTrue(expr(econd)));
+    } while (Tools.isTrue(expr(econd)));
     restore(old);
   }
 
   function whileLoop(econd:Expr, bodyFn:Void->Void):Void
   {
     var old = declared.length;
-    while (isTrue(expr(econd)))
+    while (Tools.isTrue(expr(econd)))
     {
       if (!loopRun(bodyFn)) break;
     }
@@ -4210,9 +4199,9 @@ class Interp
   function checkAccessControl(o:Dynamic, f:String):Bool
   {
     var objClsName:Null<String> = Util.getScriptClassName(o) ?? Util.getTypeNameOf(o);
-    var objPack:String = (objClsName.split('.').slice(0, -1).join('.')) ?? '';
+    var objPack:String = objClsName.getPathPack().toFullPack();
     var clsName:String = getClassFullyQualifiedName();
-    var clsPack:String = getClassDecl()?.pkg?.join('.') ?? '';
+    var clsPack:String = getClassDecl()?.pkg.toFullPack() ?? '';
 
     // Let's go through the @:allow & @:access list and see if this class has access to this class.
     // A field will be allowed of use if the class is allowed, or the field itself from the class is allowed (If the value is `null`).
@@ -4778,12 +4767,12 @@ class Interp
     {
       for (importPath => importClass in PolymodScriptClass.defaultImports)
       {
-        var splitPath = importPath.split('.');
-        var clsName = splitPath[splitPath.length - 1];
+        var splitPath:Array<String> = importPath.toPack();
+        var clsName:String = splitPath.getPathName();
 
         imports.set(clsName, {
           name: clsName,
-          pkg: splitPath.slice(0, splitPath.length - 1),
+          pkg: splitPath.toModulelessPack(),
           fullPath: importPath,
           cls: importClass,
           isDefault: true
@@ -4792,12 +4781,12 @@ class Interp
 
       for (usingPath => usingClass in PolymodScriptClass.defaultUsings)
       {
-        var splitPath = usingPath.split('.');
-        var clsName = splitPath[splitPath.length - 1];
+        var splitPath:Array<String> = usingPath.toPack();
+        var clsName:String = splitPath.getPathName();
 
         usings.set(usingPath, {
           name: clsName,
-          pkg: splitPath.slice(0, splitPath.length - 1),
+          pkg: splitPath.toModulelessPack(),
           fullPath: usingPath,
           cls: usingClass,
           isDefault: true
@@ -4836,7 +4825,7 @@ class Interp
           }
           else
           {
-            var clsName:String = name != null ? name : path[path.length - 1];
+            var clsName:String = name != null ? name : path.getPathName();
 
             if (imports.exists(clsName))
             {
@@ -4856,7 +4845,7 @@ class Interp
             var importedClass:ClassImport =
             {
               name: clsName,
-              pkg: path.slice(0, path.length - 1),
+              pkg: path.toModulelessPack(),
               fullPath: path.join("."),
               field: false
             };
@@ -4868,8 +4857,8 @@ class Interp
                 if (path.length > 1)
                 {
                   // Check if it's a static field import
-                  var clsPath:String = importedClass.pkg.join('.');
-                  var fldName:String = path[path.length - 1];
+                  var clsPath:String = importedClass.pkg.toFullPack();
+                  var fldName:String = path.getPathName();
                   if (resolveImportedClass(importedClass, false, true))
                   {
                     var ref:Dynamic = importedClass.cls;
@@ -4960,8 +4949,7 @@ class Interp
             imports.set(importedClass.name, importedClass);
           }
         case DUsing(path):
-          var clsName = path.join('.');
-
+          var clsName:String = path.getPathName();
           if (usings.exists(clsName))
           {
             var existing = usings.get(clsName);
@@ -4970,7 +4958,7 @@ class Interp
               Polymod.error(SCRIPTED_CLASS_BLACKLISTED_MODULE, 'Scripted class ${clsName} is blacklisted and cannot be used in scripts.', SCRIPT_RUNTIME);
               continue;
             }
-            else if (existing.fullPath == path.join('.'))
+            else if (existing.fullPath == clsName)
             {
               Polymod.warning(SCRIPTED_CLASS_REDUNDANT_IMPORT, 'Scripted class ${clsName} has already been used.', SCRIPT_RUNTIME);
               continue;
@@ -4979,8 +4967,8 @@ class Interp
 
           var importedClass:ClassImport = {
             name: clsName,
-            pkg: path.slice(0, path.length - 1),
-            fullPath: path.join("."),
+            pkg: path.toModulelessPack(),
+            fullPath: path.toFullPack(),
             cls: null,
             enm: null,
             abs: null
@@ -5074,7 +5062,7 @@ class Interp
             imports.set(e.name, {
               name: e.name,
               pkg: pkg,
-              fullPath: pkg.join(".") + "." + e.name,
+              fullPath: PackageUtil.toFullPath(e.name, pkg),
               cls: null,
               enm: null,
             });
@@ -5096,10 +5084,12 @@ class Interp
           registerScriptEnum(enumDecl);
         case DTypedef(t):
           if (isImportFile) continue;
-          var prefix:String = (pkg != null && pkg.length > 0) ? pkg.join('.') + '.' : '';
-          _scriptTypedefs.set(prefix + t.name, true);
+
           var moduleName:String = new haxe.io.Path(origin).file;
-          if (moduleName != t.name) _scriptTypedefs.set(prefix + moduleName + '.' + t.name, true);
+          var fullPackage:Array<String> = pkg?.concat([moduleName]) ?? [moduleName];
+          var fullPath:String = PackageUtil.toFullPath(t.name, fullPackage, moduleName == t.name);
+
+          _scriptTypedefs.set(fullPath, true);
       }
     }
   }
@@ -5301,7 +5291,7 @@ class Interp
     for (expr in meta.params)
     {
       var classPackageExpr:String = new Printer().exprToString(expr);
-      var path:Array<String> = classPackageExpr.split('.');
+      var path:Array<String> = classPackageExpr.toPack();
       if (path.length == 1)
       {
         // We're dealing with an imported class.
@@ -5346,8 +5336,8 @@ class Interp
         }
         else
         {
-          var clsField:String = path[path.length - 1];
-          var clsPack:String = path.slice(0, -1).join('.');
+          var clsField:String = path.getPathName();
+          var clsPack:String = path.toModulelessPack().toFullPack();
 
           // Check for imports just in case the resolved class isn't dotted anymore.
           clsPack = clsDecl.imports.get(clsPack)?.fullPath ?? clsPack;
@@ -5413,9 +5403,8 @@ class Interp
         }
         else
         {
-          var hasPackage:Bool = moduleTypeImport.pkg != null && moduleTypeImport.pkg.length > 0;
-          var fullPackage:String = hasPackage ? moduleTypeImport.pkg.join(".") + '.' : '';
-          if (hasPackage && fullModulePath.indexOf(fullPackage) == 0)
+          var fullPackage:String = moduleTypeImport.pkg.toFullPack().toDotted();
+          if (!moduleTypeImport.pkg.isEmptyPack() && fullModulePath.indexOf(fullPackage) == 0)
           {
             tryImport(moduleType, moduleImport);
           }
@@ -5425,9 +5414,8 @@ class Interp
       // Import native interfaces separately as those are not `ModuleType`
       for (fullInterfacePath in PolymodScriptClass.interfaceImpls.keys())
       {
-        var fullPathSplit:Array<String> = fullInterfacePath.split('.');
-        var interfaceName:String = fullPathSplit[fullPathSplit.length - 1];
-        var interfacePkg:Null<Array<String>> = fullPathSplit.length == 1 ? null : fullPathSplit.slice(0, -1);
+        var interfacePkg:Null<Array<String>> = fullInterfacePath.getPathPack();
+        var interfaceName:String = fullInterfacePath.getFullPathName();
 
         var interfaceImport:ClassImport =
         {
@@ -5442,8 +5430,7 @@ class Interp
           continue;
         }
 
-        var hasPackage:Bool = interfacePkg != null && interfacePkg.length > 0;
-        if (hasPackage && fullModulePath.indexOf(interfacePkg.join('.') + '.') == 0)
+        if (!interfacePkg.isEmptyPack() && fullModulePath.indexOf(interfacePkg.toFullPack().toDotted()) == 0)
         {
           tryImport(moduleType, interfaceImport);
         }
@@ -5519,9 +5506,9 @@ class Interp
         // Attempt to import static fields.
         if ((imp.pkg?.length ?? 0) > 0)
         {
-          var path:Array<String> = imp.fullPath.split('.');
-          var clsPath:String = imp.pkg.join('.');
-          var fldName:String = path[path.length - 1];
+          var clsPath:String = imp.pkg.toFullPack();
+          var fldName:String = imp.fullPath.getFullPathName();
+
           if (_scriptClassDescriptors.exists(clsPath))
           {
             if (PolymodScriptClass.blacklistedScriptClasses.contains(clsPath))
@@ -5803,7 +5790,7 @@ class Interp
       // No classes found in package, we assume this is a fields import
       var classImport:ClassImport = {
         name: "",
-        pkg: pack.split('.'),
+        pkg: pack.toPack(),
         fullPath: pack,
         field: false
       };
@@ -5838,7 +5825,7 @@ class Interp
             {
               name: fld.name,
               pkg: classImport.pkg,
-              fullPath: '${classImport.fullPath}.${fld.name}',
+              fullPath: PackageUtil.toFullPath(fld.name, classImport.fullPath.toPack()),
               field: true
             }
 
@@ -5859,7 +5846,7 @@ class Interp
             {
               name: fld.name,
               pkg: classImport.pkg,
-              fullPath: '${classImport.fullPath}.${fld.name}',
+              fullPath: PackageUtil.toFullPath(fld.name, classImport.fullPath.toPack()),
               field: true
             };
 
@@ -5917,7 +5904,7 @@ class Interp
             var fieldImport:ClassImport = {
               name: resolvedName,
               pkg: classImport.pkg,
-              fullPath: '${classImport.fullPath}.${resolvedName}',
+              fullPath: PackageUtil.toFullPath(resolvedName, classImport.fullPath.toPack()),
               cls: resolvedCls,
               enm: classImport.enm,
               abs: classImport.abs,
@@ -5964,7 +5951,7 @@ class Interp
         var classImport:ClassImport =
         {
           name: name,
-          pkg: pack.split('.'),
+          pkg: pack.toPack(),
           fullPath: clsName,
           cls: null,
           abs: null,

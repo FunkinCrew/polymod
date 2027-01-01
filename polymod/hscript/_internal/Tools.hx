@@ -373,6 +373,27 @@ class Tools
   }
 
   /**
+   * Whether the given name is a valid type name (starts with an uppercase letter).
+   */
+  public static function isTypeName(name:String):Bool
+  {
+    var c:Null<Int> = name.charCodeAt(0);
+    return c != null && c >= 'A'.code && c <= 'Z'.code;
+  }
+
+  /**
+   * Perform a platform-independent check to convert an expression value to a boolean.
+   *
+   * @param value A script value used in a boolean condition.
+   * @return `true` only if `value` is... :true:...
+   *   `false` for any other values (including strings, numbers, etc).
+   */
+  public static inline function isTrue(value:Dynamic):Bool
+  {
+    return (value is Bool) && (value : Bool);
+  }
+
+  /**
    * Follows a `CType` until it hits the innermost one possible, akin to `haxe.macro.TypeTools.follow`.
    * @param t The `CType` to follow.
    * @param once Whether this function should call itself recursively.

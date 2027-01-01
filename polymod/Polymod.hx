@@ -5,7 +5,6 @@ import haxe.io.Bytes;
 import polymod.backends.IBackend;
 import polymod.backends.PolymodAssetLibrary;
 import polymod.PolymodAssets;
-import thx.semver.VersionRule;
 import polymod.format.JsonHelp;
 import polymod.format.ParseRules;
 import polymod.fs.PolymodFileSystem;
@@ -21,6 +20,7 @@ using StringTools;
 #if lime
 using polymod.util.PromiseUtil;
 #end
+using polymod.util.PackageUtil;
 
 #if firetongue
 import firetongue.FireTongue;
@@ -1553,22 +1553,20 @@ class Polymod
   /**
    * Blacklist an entire package from being imported in scripts.
    * @param pack The package path to blacklist, as a string (e.g. 'polymod').
-   * @param subPack Whether to also blacklist sub-packages (e.g. 'polymod.hscript').
+   * @param recursive Whether to also blacklist sub-packages (e.g. 'polymod.hscript').
    * @param excludes Optional list of full class/type paths to skip blacklisting.
    */
-  public static function blacklistPackage(pack:String, subPack:Bool = true, ?excludes:Array<String>):Void
+  public static function blacklistPackage(pack:String, recursive:Bool = true, ?excludes:Array<String>):Void
   {
-    if (pack.endsWith('.'))
-    {
-      pack = pack.substr(0, pack.length - 1);
-    }
+    // Ensure there's no dot included.
+    pack.toDotless();
 
     var clsList:Array<String> = [];
-    var subPrefix:String = '$pack.';
+    var subPrefix:String = pack.toDotted();
 
     for (pkg => list in PolymodScriptClass.baseClassesByPackage)
     {
-      if (pkg == pack || (subPack && pkg.startsWith(subPrefix)))
+      if (pkg == pack || (recursive && pkg.startsWith(subPrefix)))
       {
         for (clsName in list)
         {
