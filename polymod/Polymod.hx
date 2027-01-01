@@ -949,6 +949,7 @@ class Polymod
    */
   public static function loadCppiaClass(binaryPath:String, ?results:Map<String, Bool>):Void
   {
+    #if POLYMOD_CPPIA
     var libraryIds:Array<String> = Polymod.assetLibrary.listLibraries();
     var path:String = binaryPath;
 
@@ -989,6 +990,7 @@ class Polymod
         Polymod.warning(SCRIPT_PARSE_FAILED, 'Compiled script "$path" registered no classes, so nothing in it can be used.', SCRIPT_RUNTIME);
       }
     }
+    #end
   }
 
   /**
