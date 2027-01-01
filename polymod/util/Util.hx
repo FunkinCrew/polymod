@@ -13,6 +13,7 @@ import polymod.hscript._internal.PolymodStaticClassReference;
 #if unifill
 import unifill.Unifill;
 #end
+import polymod.util.PackageUtil;
 
 using StringTools;
 
@@ -873,10 +874,6 @@ class Util
    */
   public static inline function getFullyQualifiedName(moduleType:ModuleType):String
   {
-    if (moduleType.pkg != null && moduleType.pkg.length > 0)
-    {
-      return moduleType.pkg.join('.') + '.' + moduleType.name;
-    }
-    return moduleType.name;
+    return PackageUtil.toFullPath(moduleType.name, moduleType.pkg);
   }
 }

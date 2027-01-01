@@ -3,7 +3,6 @@ package polymod.hscript._internal;
 import thx.semver.Version;
 import haxe.ds.ObjectMap;
 import polymod.Polymod.BackwardsCompatibilityInfo;
-import polymod.hscript._internal.Expr.EnumDecl;
 import polymod.hscript._internal.Expr.ModuleType;
 import polymod.hscript._internal.Expr.ClassDecl;
 import polymod.hscript._internal.Expr.ClassImport;
@@ -11,11 +10,13 @@ import polymod.hscript._internal.Expr.FieldDecl;
 import polymod.hscript._internal.Expr.FunctionDecl;
 import polymod.hscript._internal.Expr.VarDecl;
 import polymod.hscript._internal.Printer;
-import polymod.util.Util;
+import polymod.util.PackageUtil;
 import polymod.util.ThreadSafety.SafeMap;
+import polymod.util.Util;
 
 using Lambda;
 using StringTools;
+using polymod.util.PackageUtil;
 
 /**
  * Provides handlers for scripted classes
@@ -492,7 +493,7 @@ class PolymodScriptClass
       {
         if (moduleType.pkg == null || moduleType.pkg.length == 0) continue;
 
-        var pack:String = moduleType.pkg.join('.');
+        var pack:String = moduleType.pkg.toFullPack();
         var list:Array<String> = _scriptClassesByPackage.get(pack) ?? [];
         var fullPath:String = Util.getFullyQualifiedName(moduleType);
 
@@ -815,7 +816,7 @@ class PolymodScriptClass
     var baseSuperClsName = switch (classDecl.extend)
     {
       case CTPath(pth, params):
-        pth[pth.length - 1];
+        pth.getPathName();
       default:
         fullSuperClsName;
     };
@@ -840,7 +841,7 @@ class PolymodScriptClass
         if (importedClass != null && importedClass.cls == null)
         {
           // importedClass was defined but `cls` was null. This class must have been blacklisted.
-          var clsName = classDecl.pkg != null ? '${classDecl.pkg.join('.')}.${classDecl.name}' : classDecl.name;
+          var clsName:String = PackageUtil.toFullPath(classDecl.name, classDecl.pkg);
           Polymod.error(SCRIPT_PARSE_FAILED,
             'Could not parse superclass "${baseSuperClsName}" of scripted class "${clsName}". The superclass may be blacklisted.', SCRIPT_RUNTIME);
           return [];
@@ -888,7 +889,8 @@ class PolymodScriptClass
       else
       {
         // The superclass is not a scripted class or native class. Probably doesn't exist, throw an error.
-        var clsName = classDecl.pkg != null ? '${classDecl.pkg.join('.')}.${classDecl.name}' : classDecl.name;
+        var clsName:String = PackageUtil.toFullPath(classDecl.name, classDecl.pkg);
+
         Polymod.error(SCRIPT_PARSE_FAILED, 'Could not parse superclass "$fullSuperClsName" of scripted class "${clsName}". Did you forget to import it?',
           SCRIPT_RUNTIME);
         return [];
@@ -965,8 +967,7 @@ class PolymodScriptClass
     // We check for the full package name in case the scripted class was packaged.
     if (typeClassDecl == null && typeInterface == null)
     {
-      var typeNameSplit:Array<String> = typeFullName.split('.');
-      var typeName:String = typeNameSplit.length < 1 ? typeFullName : typeNameSplit[typeNameSplit.length - 1];
+      var typeName:String = typeFullName.getFullPathName();
 
       typeClassDecl = Interp.findScriptClassDescriptor(typeFullName) ?? Interp.findScriptClassDescriptor(typeName) ?? null;
       if (typeClassDecl != null)
@@ -1028,7 +1029,6 @@ class PolymodScriptClass
     return #if (haxe_ver >= 4.2) Std.isOfType #else Std.is #end (v, t);
   }
 
-
   /**
    * INSTANCE METHODS
    */
@@ -1038,8 +1038,8 @@ class PolymodScriptClass
     switch (c.extend)
     {
       case CTPath(pth, params):
-        var clsPath = pth.join('.');
-        var clsName = pth[pth.length - 1];
+        var clsPath:String = pth.toFullPack();
+        var clsName:String = pth.getPathName();
 
         if (Interp.findScriptClassDescriptor(clsPath) != null)
         {
@@ -1066,7 +1066,9 @@ class PolymodScriptClass
           {
             if (untyped !importedClass.cls._isHScriptedClass)
             {
-              Polymod.error(SCRIPT_PARSE_FAILED, 'Cannot extend non-scriptable class ("${Util.getFullyQualifiedName(c)}" tried extending "${pth.join('.')}").',
+              Polymod.error(
+                SCRIPT_PARSE_FAILED,
+                'Cannot extend non-scriptable class ("${Util.getFullyQualifiedName(c)}" tried extending "${clsPath}").',
                 SCRIPT_RUNTIME);
               return;
             }
@@ -1077,11 +1079,11 @@ class PolymodScriptClass
           }
           else if (importedClass != null && importedClass.cls == null)
           {
-            Polymod.error(SCRIPT_PARSE_FAILED, 'Could not determine target class for "${pth.join('.')}" (blacklisted type?)', SCRIPT_RUNTIME);
+            Polymod.error(SCRIPT_PARSE_FAILED, 'Could not determine target class for "${clsPath}" (blacklisted type?)', SCRIPT_RUNTIME);
           }
           else
           {
-            Polymod.error(SCRIPT_PARSE_FAILED, 'Could not determine target class for "${pth.join('.')}" (unregistered type?)', SCRIPT_RUNTIME);
+            Polymod.error(SCRIPT_PARSE_FAILED, 'Could not determine target class for "${clsPath}" (unregistered type?)', SCRIPT_RUNTIME);
           }
         }
         else
@@ -1092,12 +1094,12 @@ class PolymodScriptClass
           if (targetClass == null || interfaceImpls.exists(clsPath))
           {
             targetClass = null;
-            Polymod.error(SCRIPT_PARSE_FAILED, 'Could not determine target class for "${pth.join('.')}" (unregistered type?)', SCRIPT_RUNTIME);
+            Polymod.error(SCRIPT_PARSE_FAILED, 'Could not determine target class for "${clsPath}" (unregistered type?)', SCRIPT_RUNTIME);
           }
           else if (#if POLYMOD_WHITE_LIST !importWhitelist.contains(targetClassName) || #end (importOverrides.exists(targetClassName) && importOverrides.get(targetClassName) == null))
           {
             targetClass = null;
-            Polymod.error(SCRIPT_PARSE_FAILED, 'Could not determine target class for "${pth.join('.')}" (blacklisted type?)', SCRIPT_RUNTIME);
+            Polymod.error(SCRIPT_PARSE_FAILED, 'Could not determine target class for "${clsPath}" (blacklisted type?)', SCRIPT_RUNTIME);
           }
         }
       default:
