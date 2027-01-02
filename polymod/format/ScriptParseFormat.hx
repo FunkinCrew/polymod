@@ -83,7 +83,7 @@ class ScriptParseFormat implements BaseParseFormat
           // Never merge the packages with the base class, since that can make the base class unavailable to some scripts.
           Polymod.warning(ASSET_MERGE_FAILED, 'Skipping package merge; if other scripts import the base script they would otherwise break!');
 
-        case DImport(path, star, name):
+        case DImport(path, mode):
           // Simply push the import, duplicates are handled later.
           baseDecls.push(decl);
 

@@ -510,15 +510,15 @@ class Printer
         case DPackage(path):
           output += "package " + path.join(".") + ";";
 
-        case DImport(path, star, name):
+        case DImport(path, mode):
           output += "import " + path.join(".");
-          if ((star ?? false))
+          switch (mode)
           {
-            output += ".*";
-          }
-          else
-          {
-            if (name != null) output += " as " + name;
+            case ImportMode.IAll:
+              output += ".*";
+            case ImportMode.IAsName(alias):
+              output += " as " + alias;
+            default:
           }
           output += ";";
 

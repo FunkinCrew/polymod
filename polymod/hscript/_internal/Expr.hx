@@ -203,7 +203,7 @@ enum Error
 enum ModuleDecl
 {
   DPackage(path:Array<String>);
-  DImport(path:Array<String>, ?everything:Bool, ?name:String);
+  DImport(path:Array<String>, mode:ImportMode);
   DUsing(path:Array<String>);
   DClass(c:ClassDecl);
   DTypedef(c:TypeDecl);
@@ -421,6 +421,13 @@ typedef VarDecl =
   var expr:Null<Expr>;
   var type:Null<CType>;
   var isfinal:Null<Bool>;
+}
+
+enum ImportMode
+{
+  INormal;
+  IAll;
+  IAsName(alias:String);
 }
 
 
