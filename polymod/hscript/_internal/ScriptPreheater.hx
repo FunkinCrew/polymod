@@ -185,14 +185,14 @@ class ScriptPreheater
           preheatWalk(item, owner, ownerName, isStatic, scope, assigned, issues, stats);
           switch (Tools.expr(item))
           {
-            case EVar(name, _, _) | EFinal(name, _, _):
+            case EVar(name, _, _):
               scope.set(name, true);
             case EFunction(_, _, name, _) if (name != null):
               scope.set(name, true);
             default:
           }
         }
-      case EVar(_, _, value) | EFinal(_, _, value):
+      case EVar(_, _, value):
         if (value != null) preheatWalk(value, owner, ownerName, isStatic, locals, assigned, issues, stats);
       case EFunction(args, body, name, _):
         var scope = preheatCopyLocals(locals);
