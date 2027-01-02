@@ -31,7 +31,7 @@ class Tools
     switch (expr(e))
     {
       case EConst(_), EIdent(_), EEReg(_):
-      case EVar(_, _, e) | EFinal(_, _, e):
+      case EVar(_, _, e):
         if (e != null) f(e);
       case EParent(e):
         f(e);
@@ -139,18 +139,11 @@ class Tools
           case EIdent(v2): return v1 == v2;
           default: return false;
         }
-      case EVar(n, t, e):
+      case EVar(n, t, e, s, f):
         switch (e2)
         {
-          case EVar(n2, t2, e2):
-            return n == n2 && t.equals(t2) && switchExprEquals(expr(e), expr(e2));
-          default: return false;
-        }
-      case EFinal(n, t, e):
-        switch (e2)
-        {
-          case EFinal(n2, t2, e2):
-            return n == n2 && Type.enumEq(t, t2) && switchExprEquals(expr(e), expr(e2));
+          case EVar(n2, t2, e2, s2, f2):
+            return n == n2 && s == s2 && f == f2 && t.equals(t2) && switchExprEquals(expr(e), expr(e2));
           default: return false;
         }
       case EParent(e):
@@ -294,8 +287,7 @@ class Tools
     {
       case EConst(_), EIdent(_), EBreak, EContinue, EEReg(_): expr(e);
       case ECast(e, t): ECast(f(e), t);
-      case EVar(n, t, e): EVar(n, t, if (e != null) f(e) else null);
-      case EFinal(n, t, e): EFinal(n, t, if (e != null) f(e) else null);
+      case EVar(n, t, e, s, fl): EVar(n, t, if (e != null) f(e) else null, s, fl);
       case EParent(e): EParent(f(e));
       case EBlock(el): EBlock([for (e in el) f(e)]);
       case EField(e, fi): EField(f(e), fi);

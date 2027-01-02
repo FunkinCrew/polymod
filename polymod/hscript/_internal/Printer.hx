@@ -196,16 +196,8 @@ class Printer
         addConst(c);
       case EIdent(v):
         add(v);
-      case EVar(n, t, e):
-        add("var " + n);
-        addType(t);
-        if (e != null)
-        {
-          add(" = ");
-          expr(e);
-        }
-      case EFinal(n, t, e):
-        add("final " + n);
+      case EVar(n, t, e, s, f):
+        add((s ? "static " : "") + (f ? "final " : "var ") + n);
         addType(t);
         if (e != null)
         {

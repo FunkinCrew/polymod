@@ -2417,7 +2417,7 @@ class Interp
         // Resolves an identifier, like a variable name.
         return expr_EIdent(id);
 
-      case EVar(_) | EFinal(_):
+      case EVar(_):
         // A variable declaration, final or var.
         return expr_EVar(e);
 
@@ -2889,12 +2889,10 @@ class Interp
   {
     switch (Tools.expr(e))
     {
-      case EVar(name, type, expression, isStatic):
-        return declareVariable(name, type, expression, isStatic, false);
-      case EFinal(name, type, expression, isStatic):
-        return declareVariable(name, type, expression, isStatic, true);
+      case EVar(name, type, expression, isStatic, isFinal):
+        return declareVariable(name, type, expression, isStatic, isFinal);
       default:
-        throw 'Expected EVar or EFinal, got ${Tools.expr(e)}';
+        throw 'Expected EVar, got ${Tools.expr(e)}';
     }
   }
 
@@ -3454,12 +3452,7 @@ class Interp
       case EParent(e):
         if (evalSwitchCase(val, e, valExpr)) return true;
 
-      case EVar(n), EFinal(n, _, _):
-        var isFinal = switch (Tools.expr(v))
-        {
-          case EFinal(_): true;
-          default: false;
-        };
+      case EVar(n, _, _, _, isFinal):
         declared.push({
           n: n,
           old: locals.get(n),
@@ -3581,22 +3574,18 @@ class Interp
               {
                 case EIdent(v) if (!excludedNames.contains(v)):
                   localVarName = v;
-                case EVar(v, _, _):
+                case EVar(v, _, _, _, f):
                   localVarName = v;
-                case EFinal(v, _, _):
-                  localVarName = v;
-                  isFinalVar = true;
+                  isFinalVar = f ?? false;
 
                 case EBinop('=', e1, e2):
                   switch (Tools.expr(e1))
                   {
                     case EIdent(v) if (!excludedNames.contains(v)):
                       localVarName = v;
-                    case EVar(v, _, _):
+                    case EVar(v, _, _, _, f):
                       localVarName = v;
-                    case EFinal(v, _, _):
-                      isFinalVar = true;
-                      localVarName = v;
+                      isFinalVar = f ?? false;
                     default:
                   }
                   if (localVarName != null)

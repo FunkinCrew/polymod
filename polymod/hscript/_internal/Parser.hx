@@ -380,7 +380,7 @@ class Parser
     {
       case EBlock(_), EObject(_), ESwitch(_): true;
       case EFunction(_, e, _, _): isBlock(e);
-      case EVar(_, t, e) | EFinal(_, t, e): e != null ? isBlock(e) : t != null ? t.match(CTAnon(_)) : false;
+      case EVar(_, t, e): e != null ? isBlock(e) : t != null ? t.match(CTAnon(_)) : false;
       case EIf(_, e1, e2): if (e2 != null) isBlock(e2) else isBlock(e1);
       case EBinop(_, _, e): isBlock(e);
       case EUnop(_, prefix, e): !prefix && isBlock(e);
@@ -406,17 +406,15 @@ class Parser
 
     switch (expr(e))
     {
-      case EVar(_, _, _, staticVal):
-        isStatic = staticVal;
-      case EFinal(_, _, _, staticVal):
-        isFinal = true;
+      case EVar(_, _, _, staticVal, finalVal):
+        isFinal = finalVal;
         isStatic = staticVal;
       default:
     }
 
     var isVarDecl = switch (expr(e))
     {
-      case EVar(_) | EFinal(_): true;
+      case EVar(_): true;
       default: false;
     };
 
@@ -427,15 +425,14 @@ class Parser
       {
         e = switch (expr(e))
         {
-          case EVar(n, t, ex): mk(EVar(n, t, ex, true), pmin(e), pmax(e));
-          case EFinal(n, t, ex): mk(EFinal(n, t, ex, true), pmin(e), pmax(e));
+          case EVar(n, t, ex, _, f): mk(EVar(n, t, ex, true, f), pmin(e), pmax(e));
           default: e;
         }
       }
 
       isVarDecl = switch (expr(e))
       {
-        case EVar(_) | EFinal(_): true;
+        case EVar(_): true;
         default: false;
       };
 
@@ -895,7 +892,7 @@ class Parser
         if (inSwitchCase)
         {
           // Simply return the expression as the switch case handles `:` and expression parsing.
-          mk(isFinal ? EFinal(ident, null, null, null) : EVar(ident, null, null, null), p1, tokenMax);
+          mk(EVar(ident, null, null, null, isFinal), p1, tokenMax);
         }
         else
         {
@@ -923,9 +920,7 @@ class Parser
               unexpected(tk);
           }
 
-          if (isFinal) mk(EFinal(ident, t, e, false), p1, (e == null) ? tokenMax : pmax(e));
-          else
-            mk(EVar(ident, t, e, false), p1, (e == null) ? tokenMax : pmax(e));
+          mk(EVar(ident, t, e, false, isFinal), p1, (e == null) ? tokenMax : pmax(e));
         }
       case "static":
         if (inSwitchCase)
@@ -936,10 +931,8 @@ class Parser
         {
           switch (expr(parseStructure(getIdent())))
           {
-            case EVar(id, t, e, _):
-              mk(EVar(id, t, e, true), p1, (e == null) ? tokenMax : pmax(e));
-            case EFinal(id, t, e, _):
-              mk(EFinal(id, t, e, true), p1, (e == null) ? tokenMax : pmax(e));
+            case EVar(id, t, e, _, f):
+              mk(EVar(id, t, e, true, f), p1, (e == null) ? tokenMax : pmax(e));
             default:
               unexpected(TId("static"));
           }
@@ -1131,7 +1124,7 @@ class Parser
                         wildcard = true;
                       default:
                     }
-                  case EIdent(_), EVar(_), EFinal(_):
+                  case EIdent(_), EVar(_):
                     wildcard = true;
                   default:
                 }
