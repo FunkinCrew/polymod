@@ -4811,34 +4811,36 @@ class Interp
       {
         case DPackage(path):
           pkg = path;
-        case DImport(path, star, name):
-          if (star)
+        case DImport(path, mode):
+          switch (mode)
           {
-            if (path.length == 0) continue; // Disallow wildcards imports with no package.
-            if ((importsToValidate.get(path.join('.'))?.wildcard) ?? false) continue; // Don't add duplicate wildcards.
+            case ImportMode.IAll: // Wildcard Imports
+              if (path.length == 0) continue; // Disallow wildcards imports with no package.
+              if ((importsToValidate.get(path.join('.'))?.wildcard) ?? false) continue; // Don't add duplicate wildcards.
 
-            var wildcardImport:ClassImport =
-            {
-              name: null,
-              pkg: null,
-              fullPath: path.join('.'),
-              wildcard: true
-            }
+              var wildcardImport:ClassImport = {
+                name: null,
+                pkg: null,
+                fullPath: path.join('.'),
+                wildcard: true
+              }
 
-            if (isImportFile)
-            {
-              registerImportForPackage(pkg, wildcardImport);
-              continue;
-            }
+              if (isImportFile)
+              {
+                registerImportForPackage(pkg, wildcardImport);
+                continue;
+              }
 
-            // We'll leave this as an import to be validated later.
-            importsToValidate.set(wildcardImport.fullPath, wildcardImport);
-          }
-          else
-          {
-            var clsName:String = name != null ? name : path[path.length - 1];
+              // We'll leave this as an import to be validated later.
+              importsToValidate.set(wildcardImport.fullPath, wildcardImport);
+            default: // Alias & Regular Imports.
+              var clsName:String = switch (mode)
+              {
+                case ImportMode.IAsName(alias): alias;
+                default: path[path.length - 1];
+              }
 
-            if (imports.exists(clsName))
+              if (imports.exists(clsName))
             {
               var existing = imports.get(clsName);
               if (existing == null)

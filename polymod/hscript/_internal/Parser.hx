@@ -1760,7 +1760,8 @@ class Parser
         return DPackage(path);
       case "import":
         var path = [getIdent()];
-        var star = false;
+        var mode = ImportMode.INormal;
+
         while (true)
         {
           var t = token();
@@ -1775,27 +1776,27 @@ class Parser
             case TId(id):
               path.push(id);
             case TOp("*"):
-              star = true;
+              mode = ImportMode.IAll;
             default:
               unexpected(t);
           }
         }
-        var name = null;
-        if ((maybe(TId("as")) || maybe(TId("in"))) && !star)
+
+        if ((maybe(TId("as")) || maybe(TId("in"))) && mode != ImportMode.IAll)
         {
           var t = token();
           switch (t)
           {
             case TId(id):
-              name = id;
+              mode = ImportMode.IAsName(id);
+              checkName(id, "import alias");
             default:
               unexpected(t);
           }
-
-          checkName(name, "import alias");
         }
         ensure(TSemicolon);
-        return DImport(path, star, name);
+
+        return DImport(path, mode);
       case "using":
         var path = [getIdent()];
         while (true)
