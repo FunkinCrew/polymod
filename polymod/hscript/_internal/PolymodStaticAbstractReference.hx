@@ -67,6 +67,41 @@ class PolymodStaticAbstractReference
     return fields != null && fields.contains(fieldName);
   }
 
+  var __allFieldList:Null<Array<String>> = null;
+
+  /**
+   * Returns all available static/inline field names on this abstract reference.
+   */
+  public function getAllFields(useCache:Bool = true):Array<String>
+  {
+    if (useCache && __allFieldList != null)
+    {
+      return __allFieldList;
+    }
+
+    var result:Array<String> = [];
+
+    for (cls in [this.absImpl, this.polymodImpl])
+    {
+      if (cls != null)
+      {
+        @:privateAccess
+        for (field in PolymodAbstractScriptClass.retrieveClassFields(cls))
+        {
+          if (!result.contains(field)) result.push(field);
+        }
+      }
+    }
+
+    if (useCache)
+    {
+      __allFieldList = result;
+      return __allFieldList;
+    }
+
+    return result;
+  }
+
   /**
    * Retrieve a static field of the abstract class.
    * @param fieldName The name of the field to retrieve.

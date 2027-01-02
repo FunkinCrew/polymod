@@ -196,6 +196,7 @@ enum Error
   EInvalidConstructorCall(clsName:String);
   EUnexpectedKeyword(keyword:String, type:String);
   EInvalidTypeName(type:String);
+  EUnknownField(type:String, field:String, ?suggestion:Null<String>);
   // Fallback error type.
   ECustom(msg:String);
 }
